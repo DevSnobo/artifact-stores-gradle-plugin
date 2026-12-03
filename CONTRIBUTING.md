@@ -18,12 +18,12 @@ the build reproducible and every change reviewable.
 ```bash
 ./gradlew build
 ./gradlew check
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test
-ARTIFACT_STORE_TEST_GRADLE_VERSION=9.9.1 ./gradlew test
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
 ```
 
 `check` runs ktlint, plugin validation and the TestKit suite. Functional tests start an in-process
-HTTP stub, so no artifact server or credentials are needed.
+HTTP stub, so no artifact server or credentials are needed. See the
+[compatibility matrix](README.md#compatibility) for the tested Gradle, JDK and OS combinations.
 
 ## Dogfooded plugin version
 
@@ -31,6 +31,16 @@ The build applies the last published `net.snobo.artifact-stores` in `settings.gr
 version after every release. CI compares it with the latest stable version on the Gradle Plugin Portal
 and fails when the build is behind. A release pull request that intentionally applies the version it
 is about to publish can set the repository variable `DOGFOOD_VERSION_OVERRIDE` to that version.
+
+## Public API
+
+The public API is dumped under `api/` and checked by the `API compatibility` CI job. Binary
+compatibility validation is not Isolated Projects compatible yet, so `apiCheck` is not part of
+`check`. After a public API change, regenerate the dumps and commit them:
+
+```bash
+./gradlew apiDump -Dorg.gradle.isolated-projects=false
+```
 
 ## Change checklist
 

@@ -21,15 +21,24 @@ internal data class ResolvedArtifactStore(
     val snapshotsUrl: URI,
     val credentials: StoreCredentials,
     val includeGroups: List<String>,
+    val exclusive: Boolean,
     val allowInsecure: Boolean,
     val forDependencies: Boolean,
     val forPlugins: Boolean,
 )
 
+/** Which Maven version kind one Gradle repository serves. */
+internal enum class RepositoryContent {
+    RELEASES,
+    SNAPSHOTS,
+    BOTH,
+}
+
 /** One Gradle repository to create for a store. */
 internal data class RepositoryDefinition(
     val name: String,
     val url: URI,
+    val content: RepositoryContent,
 )
 
 internal sealed interface StoreCredentials {
@@ -46,13 +55,22 @@ internal sealed interface StoreCredentials {
     ) : StoreCredentials
 }
 
+/** Auth mode for diagnostics. Never includes a username, password or header value. */
+internal val StoreCredentials.mode: String
+    get() =
+        when (this) {
+            StoreCredentials.None -> "none"
+            is StoreCredentials.Basic -> "basic"
+            is StoreCredentials.Header -> "header"
+        }
+
 internal fun ResolvedArtifactStore.repositoryDefinitions(): List<RepositoryDefinition> =
     if (snapshotsUrl == releasesUrl) {
-        listOf(RepositoryDefinition(repositoryName, releasesUrl))
+        listOf(RepositoryDefinition(repositoryName, releasesUrl, RepositoryContent.BOTH))
     } else {
         listOf(
-            RepositoryDefinition("$repositoryName-Releases", releasesUrl),
-            RepositoryDefinition("$repositoryName-Snapshots", snapshotsUrl),
+            RepositoryDefinition("$repositoryName-Releases", releasesUrl, RepositoryContent.RELEASES),
+            RepositoryDefinition("$repositoryName-Snapshots", snapshotsUrl, RepositoryContent.SNAPSHOTS),
         )
     }
 
@@ -61,6 +79,10 @@ internal fun ResolvedArtifactStore.repositoryDefinitions(): List<RepositoryDefin
  * disabled store is not validated at all.
  */
 internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
+    if (!enabled.get()) {
+        logger.info("Artifact store '$name' is disabled; no repository was registered for it.")
+        return null
+    }
     val profile = ArtifactStoreProfiles.of(type.get())
     val dependencies = forDependencies.get()
     val plugins = forPlugins.get()
@@ -71,6 +93,14 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
         )
         return null
     }
+    val groups = includeGroups.get().filter { it.isNotBlank() }
+    val exclusive = exclusive.get()
+    if (exclusive && groups.isEmpty()) {
+        throw GradleException(
+            "Artifact store '$name' sets 'exclusive = true' but has no 'includeGroups'. " +
+                "An exclusive store needs at least one group to filter.",
+        )
+    }
     val names = StoreFieldNames(name)
     val baseUrl = url.orNull
     val releases = releasesUrl.orNull ?: releaseFromBaseUrl(baseUrl, names, profile)
@@ -78,18 +108,28 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
     val allowInsecure = allowInsecure.get()
     requireSecureUrls(allowInsecure, releases, snapshots)
     warnWhenInsecure(logger, allowInsecure, releases, snapshots)
-    return ResolvedArtifactStore(
-        name = name,
-        type = profile.type,
-        repositoryName = repositoryName.orNull?.takeIf { it.isNotBlank() } ?: name,
-        releasesUrl = releases,
-        snapshotsUrl = snapshots,
-        credentials = resolveCredentials(profile, names, logger),
-        includeGroups = includeGroups.get().filter { it.isNotBlank() },
-        allowInsecure = allowInsecure,
-        forDependencies = dependencies,
-        forPlugins = plugins,
+    val resolved =
+        ResolvedArtifactStore(
+            name = name,
+            type = profile.type,
+            repositoryName = repositoryName.orNull?.takeIf { it.isNotBlank() } ?: name,
+            releasesUrl = releases,
+            snapshotsUrl = snapshots,
+            credentials = resolveCredentials(profile, names, logger),
+            includeGroups = groups,
+            exclusive = exclusive,
+            allowInsecure = allowInsecure,
+            forDependencies = dependencies,
+            forPlugins = plugins,
+        )
+    logger.info(
+        "Artifact store '${resolved.name}' (${resolved.type.id}): " +
+            "releases=${resolved.releasesUrl}, snapshots=${resolved.snapshotsUrl}, " +
+            "auth=${resolved.credentials.mode}, groups=${resolved.includeGroups.ifEmpty { listOf("<none>") }}, " +
+            "repository='${resolved.repositoryName}', dependencies=${resolved.forDependencies}, " +
+            "plugins=${resolved.forPlugins}, exclusive=${resolved.exclusive}",
     )
+    return resolved
 }
 
 private fun ArtifactStore.releaseFromBaseUrl(

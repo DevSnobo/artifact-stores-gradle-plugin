@@ -18,9 +18,25 @@ The plugin reads its configuration while Gradle evaluates settings. It then adds
 `dependencyResolutionManagement.repositories` (for dependencies) and `pluginManagement.repositories` (for
 Gradle plugins), before any project is configured. Both kinds of resolution can therefore use the same store.
 
+When a store has separate releases and snapshots URLs, the releases repository is marked with
+`mavenContent { releasesOnly() }` and the snapshots repository with `snapshotsOnly()`. Gradle then does
+not query the wrong route for a version, and a snapshot request never hits the releases repository.
+
 Each store is created by a preset function: `reposilite`, `nexus`, `artifactory` or `generic`. The preset
 applies the default routes, authentication mode and base URL of that product. A configuration block overrides
 anything that differs.
+
+## Compatibility
+
+| Plugin | Gradle | JDK | OS | Configuration cache | Isolated Projects |
+|---|---|---|---|---|---|
+| 0.7.x | 8.14.7 (minimum) | 17 | Linux | yes | yes |
+| 0.7.x | current wrapper | 21 | Linux | yes | yes |
+| 0.7.x | current wrapper | 21 | Windows | yes | yes |
+
+macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugin targets
+Java 17; the build itself requires JDK 21. The current line follows the wrapper; the minimum line is
+the supported floor.
 
 ## Install
 
@@ -125,6 +141,38 @@ artifactStores {
     }
 }
 ```
+
+### Exclusive stores
+
+Set `exclusive = true` to register the store through Gradle's `exclusiveContent`. Its `includeGroups`
+are then served only by this store, so a missing internal artifact fails instead of resolving from
+Maven Central or another repository. At least one `includeGroups` entry is required.
+
+```kotlin
+artifactStores {
+    generic("internal") {
+        releasesUrl = uri("https://repo.example.com/releases")
+        includeGroups.add("com.example.internal")
+        exclusive = true
+    }
+    generic("central") {
+        releasesUrl = uri("https://repo1.maven.org/maven2")
+    }
+}
+```
+
+Without `exclusive`, a missing `com.example.internal` artifact can fall through to `central`, which is
+the dependency-confusion risk this mode closes.
+
+### Disabling stores
+
+Set `enabled = false` to keep a store entry in the configuration without registering or validating it.
+This is useful when a store only exists in some environments.
+
+### Diagnostics
+
+Run Gradle with `--info` to print each enabled store's effective releases and snapshots URLs, auth
+mode, group filter, repository name, and registration flags. Credentials are never printed.
 
 ## Multi-store example
 
@@ -315,13 +363,12 @@ before it publishes anything.
 ./gradlew build                              # compile, ktlint, plugin validation and the TestKit suite
 ./gradlew check                              # the verification tasks alone
 ./gradlew publishToMavenLocal                # publish the plugin to the local Maven repository
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test
-ARTIFACT_STORE_TEST_GRADLE_VERSION=9.9.1 ./gradlew test
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
 ```
 
 `check` runs the functional tests through Gradle TestKit. The Gradle version of the outer build is used unless
-`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suite on Gradle 8.14.7 and 9.9.1. The
-functional tests start an in-process HTTP stub, so no artifact server is needed.
+`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suite on the minimum supported Gradle
+and on the wrapper version. The functional tests start an in-process HTTP stub, so no artifact server is needed.
 
 A clean clone needs only public repositories: the build has no private plugin dependency. Every build that is
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the

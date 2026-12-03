@@ -760,6 +760,121 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
+    fun `an exclusive store hides its groups from other repositories`() {
+        restartStub(setOf("exclusive", "fallback"))
+        resolutionProject(
+            """
+            generic("exclusive") {
+                releasesUrl = uri("${stub.baseUrl}/exclusive")
+                includeGroups.add("net.snobo.probe")
+                exclusive = true
+            }
+            generic("fallback") {
+                releasesUrl = uri("${stub.baseUrl}/fallback")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+
+        val result = runner("resolveProbe").build()
+
+        assertTrue(result.output.contains("probe-1.0.jar"), result.output)
+        val exclusiveRequests = stub.requests.filter { it.path.startsWith("/exclusive/net/snobo/probe/") }
+        assertTrue(exclusiveRequests.isNotEmpty(), "expected the exclusive store to resolve: ${stub.requests}")
+        val fallbackRequests = stub.requests.filter { it.path.startsWith("/fallback/") }
+        assertTrue(fallbackRequests.isEmpty(), "the exclusive store must hide the group: ${stub.requests}")
+    }
+
+    @Test
+    fun `an exclusive store does not fall through for a missing artifact`() {
+        restartStub(setOf("fallback"))
+        resolutionProject(
+            """
+            generic("exclusive") {
+                releasesUrl = uri("${stub.baseUrl}/exclusive")
+                includeGroups.add("net.snobo.probe")
+                exclusive = true
+            }
+            generic("fallback") {
+                releasesUrl = uri("${stub.baseUrl}/fallback")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+
+        val result = runner("resolveProbe").buildAndFail()
+
+        assertTrue(result.output.contains("Could not find net.snobo.probe:probe:1.0"), result.output)
+        val fallbackRequests = stub.requests.filter { it.path.startsWith("/fallback/") }
+        assertTrue(fallbackRequests.isEmpty(), "the missing artifact must not fall through: ${stub.requests}")
+    }
+
+    @Test
+    fun `exclusive without includeGroups fails`() {
+        settings(
+            """
+            generic("exclusive") {
+                releasesUrl = uri("${stub.baseUrl}/exclusive")
+                exclusive = true
+            }
+            """,
+        )
+        write("build.gradle.kts", "plugins { `java-library` }")
+
+        val failure = runner("help").buildAndFail()
+
+        assertTrue(failure.output.contains("sets 'exclusive = true' but has no 'includeGroups'"), failure.output)
+    }
+
+    @Test
+    fun `a disabled store is not validated or registered`() {
+        settings(
+            """
+            nexus("off") {
+                enabled = false
+            }
+            generic("oss") {
+                releasesUrl = uri("${stub.baseUrl}/releases")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+            extra = printRepositoryNames(),
+        )
+        write("build.gradle.kts", "plugins { `java-library` }")
+
+        val result = runner("help").build()
+
+        assertTrue(result.output.contains("DEPENDENCY_REPOS=[oss]"), result.output)
+        assertTrue(!result.output.contains("has no releases repository"), result.output)
+        assertTrue(!result.output.contains("no credentials"), result.output)
+    }
+
+    @Test
+    fun `info diagnostics show effective values without secrets`() {
+        credentials()
+        settings(
+            """
+            reposilite("oss") {
+                url = uri("${stub.baseUrl}")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+        write("build.gradle.kts", "plugins { `java-library` }")
+
+        val result = runner("help", "--info").build()
+
+        assertTrue(result.output.contains("Artifact store 'oss' (reposilite)"), result.output)
+        assertTrue(result.output.contains("releases=${stub.baseUrl}/releases"), result.output)
+        assertTrue(result.output.contains("snapshots=${stub.baseUrl}/snapshots"), result.output)
+        assertTrue(result.output.contains("auth=basic"), result.output)
+        assertTrue(result.output.contains("groups=[net.snobo.probe]"), result.output)
+        assertTrue(result.output.contains("repository='oss'"), result.output)
+        assertTrue(!result.output.contains("stub-secret"), result.output)
+        assertTrue(!result.output.contains("net-snobo-publisher"), result.output)
+    }
+
+    @Test
     fun `a fully disabled store is not resolved or validated`() {
         settings(
             """
@@ -801,6 +916,55 @@ class ArtifactStoresPluginFunctionalTest {
 
         assertTrue(result.output.contains("REPO=central-Releases ${stub.baseUrl}/releases"), result.output)
         assertTrue(result.output.contains("REPO=central-Snapshots ${stub.baseUrl}/snapshots"), result.output)
+    }
+
+    @Test
+    fun `release and snapshot repositories only serve their own version kind`() {
+        restartStub(setOf("releases", "snapshots"))
+        settings(
+            """
+            generic("store") {
+                releasesUrl = uri("${stub.baseUrl}/releases")
+                snapshotsUrl = uri("${stub.baseUrl}/snapshots")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+        write(
+            "build.gradle.kts",
+            """
+            plugins { `java-library` }
+
+            val releaseProbe by configurations.creating
+            val snapshotProbe by configurations.creating
+
+            dependencies {
+                releaseProbe("net.snobo.probe:probe:1.0")
+                snapshotProbe("net.snobo.probe:probe:1.0-SNAPSHOT")
+            }
+
+            tasks.register("resolveProbe") {
+                inputs.files(releaseProbe, snapshotProbe)
+                doLast {
+                    println("RELEASE=" + releaseProbe.files.map { it.name }.sorted())
+                    println("SNAPSHOT=" + snapshotProbe.files.map { it.name }.sorted())
+                }
+            }
+            """,
+        )
+
+        val result = runner("resolveProbe", "--refresh-dependencies").build()
+
+        assertTrue(result.output.contains("probe-1.0.jar"), result.output)
+        assertTrue(result.output.contains("probe-1.0-SNAPSHOT.jar"), result.output)
+        assertTrue(
+            stub.requests.none { it.path.contains("/releases/") && it.path.contains("1.0-SNAPSHOT") },
+            "the releases repository received a snapshot request: ${stub.requests}",
+        )
+        assertTrue(
+            stub.requests.none { it.path.contains("/snapshots/") && it.path.contains("/1.0/") },
+            "the snapshots repository received a release request: ${stub.requests}",
+        )
     }
 
     @Test
