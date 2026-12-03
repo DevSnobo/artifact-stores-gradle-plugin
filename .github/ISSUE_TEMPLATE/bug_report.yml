@@ -17,7 +17,7 @@ body:
     id: gradle
     attributes:
       label: Gradle and JDK versions
-      placeholder: "Gradle 9.9.1, JDK 21"
+      placeholder: "Gradle x.y.z, JDK 17 or newer"
     validations:
       required: true
   - type: textarea

@@ -18,8 +18,7 @@ the build reproducible and every change reviewable.
 ```bash
 ./gradlew build
 ./gradlew check
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test
-ARTIFACT_STORE_TEST_GRADLE_VERSION=9.9.1 ./gradlew test
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
 ```
 
 `check` runs ktlint, plugin validation and the TestKit suite. Functional tests start an in-process

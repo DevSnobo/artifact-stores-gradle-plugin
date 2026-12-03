@@ -30,12 +30,13 @@ anything that differs.
 
 | Plugin | Gradle | JDK | OS | Configuration cache | Isolated Projects |
 |---|---|---|---|---|---|
-| 0.7.x | 8.14.7 | 17 | Linux | yes | yes |
-| 0.7.x | 9.9.1 | 21 | Linux | yes | yes |
-| 0.7.x | 9.9.1 | 21 | Windows | yes | yes |
+| 0.7.x | 8.14.7 (minimum) | 17 | Linux | yes | yes |
+| 0.7.x | current wrapper | 21 | Linux | yes | yes |
+| 0.7.x | current wrapper | 21 | Windows | yes | yes |
 
-macOS, Gradle 8.14.7 on JDK 21, and Gradle 9.9.1 on JDK 17 are not tested. The plugin targets Java 17;
-the build itself requires JDK 21. Add a new Gradle line here and to the CI matrix together.
+macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugin targets
+Java 17; the build itself requires JDK 21. The current line follows the wrapper; the minimum line is
+the supported floor.
 
 ## Install
 
@@ -362,13 +363,12 @@ before it publishes anything.
 ./gradlew build                              # compile, ktlint, plugin validation and the TestKit suite
 ./gradlew check                              # the verification tasks alone
 ./gradlew publishToMavenLocal                # publish the plugin to the local Maven repository
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test
-ARTIFACT_STORE_TEST_GRADLE_VERSION=9.9.1 ./gradlew test
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
 ```
 
 `check` runs the functional tests through Gradle TestKit. The Gradle version of the outer build is used unless
-`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suite on Gradle 8.14.7 and 9.9.1. The
-functional tests start an in-process HTTP stub, so no artifact server is needed.
+`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suite on the minimum supported Gradle
+and on the wrapper version. The functional tests start an in-process HTTP stub, so no artifact server is needed.
 
 A clean clone needs only public repositories: the build has no private plugin dependency. Every build that is
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the

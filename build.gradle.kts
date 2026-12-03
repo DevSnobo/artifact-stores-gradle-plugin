@@ -108,24 +108,51 @@ tasks.test {
 }
 
 /**
- * Fails when the wrapper stops pinning its distribution checksum, or when the properties file and the
- * supported Gradle version disagree. setup-gradle validates the wrapper JAR itself.
+ * Fails when the wrapper stops pinning a bin distribution, drops its checksum, or falls below the
+ * minimum supported Gradle line. setup-gradle validates the wrapper JAR itself.
  */
+val minimumGradle = providers.gradleProperty("artifactStores.minimumGradle").orNull
+
 val verifyWrapper =
     tasks.register("verifyWrapper") {
+        val minimumVersion = minimumGradle
         group = "verification"
-        description = "Checks that the Gradle wrapper is pinned to the expected version and checksum."
+        description = "Checks that the wrapper is a pinned bin distribution at or above the minimum version."
         val propertiesFile = layout.projectDirectory.file("gradle/wrapper/gradle-wrapper.properties")
         inputs.file(propertiesFile)
+        inputs.property("minimumGradle", minimumVersion ?: "")
         doLast {
+            fun versionAtLeast(
+                version: String,
+                minimum: String,
+            ): Boolean {
+                val current = version.split('.').map(String::toInt)
+                val floor = minimum.split('.').map(String::toInt)
+                for (index in 0 until maxOf(current.size, floor.size)) {
+                    val a = current.getOrElse(index) { 0 }
+                    val b = floor.getOrElse(index) { 0 }
+                    if (a != b) return a > b
+                }
+                return true
+            }
+
             val properties =
                 Properties().apply {
                     propertiesFile.asFile.inputStream().use { load(it) }
                 }
-            val expectedVersion = "9.9.1"
             val distributionUrl = properties.getProperty("distributionUrl").orEmpty()
-            check(distributionUrl.endsWith("gradle-$expectedVersion-bin.zip")) {
-                "The wrapper distribution must be Gradle $expectedVersion (bin), but distributionUrl is: $distributionUrl"
+            val distributionMatch =
+                Regex("""gradle-(\d+\.\d+(?:\.\d+)?)-bin\.zip$""").find(distributionUrl)
+            check(distributionMatch != null) {
+                "The wrapper distribution must be a Gradle -bin.zip, but distributionUrl is: $distributionUrl"
+            }
+            val wrapperVersion = distributionMatch.groupValues[1]
+            val minimum = minimumVersion
+            check(minimum != null && minimum.isNotBlank()) {
+                "gradle.properties must set artifactStores.minimumGradle"
+            }
+            check(versionAtLeast(wrapperVersion, minimum)) {
+                "The wrapper distribution must be Gradle $minimum or newer, but distributionUrl is: $distributionUrl"
             }
             val checksum = properties.getProperty("distributionSha256Sum").orEmpty()
             check(checksum.matches(Regex("[0-9a-f]{64}"))) {
