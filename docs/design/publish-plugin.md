@@ -358,7 +358,9 @@ Immediate, before the move:
 3. `T-VKAP3H` — dry-run, diagnostics, lazy version, and guard scope. It can run in parallel.
 4. `T-XGSHZY` — TestKit Gradle version input and matrix alignment. It can run in parallel.
 5. `T-5R9CJ6` — migrate to `artifactStore.<name>.*` and remove the pre-move bridge. It blocks the move.
-6. `T-2W0CW6` — move the plugin into `:artifact-stores-publish`. Do not start it in this session.
+6. `T-2W0CW6` — move the plugin into `:artifact-stores-publish`. It also waits on the existing
+   repository and milestone blockers (`T-PTQ7RD`, `T-V76BM4`) and on closing `T-C94WTE` when the
+   support-consumption branch lands. Those are outside this decision. Do not start it in this session.
 
 After the move:
 
