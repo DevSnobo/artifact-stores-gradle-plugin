@@ -305,7 +305,8 @@ for consumer migration.
 * No self-application in the artifact-stores build; keep the repository's own publishing hand-written.
 * Pre-move fixes: `T-0NDS6B` (configuration cache), `T-CPSWHJ` (Isolated Projects), `T-VKAP3H`
   (dry-run, diagnostics, version, guard scope), `T-XGSHZY` (TestKit Gradle version), `T-5R9CJ6`
-  (credentials and bridge), and the already-completed support consumption (`T-C94WTE`, `T-G0NXVX`).
+  (credentials and bridge), and the support consumption already implemented on the `consume-support`
+  branch (`T-C94WTE`, `T-G0NXVX`).
 * Post-move: `T-TW9MA7` (CI and release), `T-CBZ7WX` (signing and POM metadata), `T-W8KEPY` (docs and
   matrix), `T-HSRBV2` (example consumer), `T-7VXYVZ` (unified store configuration), `T-CRH9E6`
   (vendor-neutral and multiple stores), `T-FMEQ6B` (token and transport hardening), `T-JYVV43` (API
