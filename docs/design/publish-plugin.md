@@ -292,7 +292,8 @@ for consumer migration.
 
 * Move the main sources, tests, and fixtures into `:artifact-stores-publish`; package
   `net.snobo.artifactstores.publish`; plugin id `net.snobo.artifact-stores.publish`; implementation
-  artifact `net.snobo:artifact-stores-publish`.
+  artifact `net.snobo:artifact-stores-publish`. The first release in the new repository is 0.12.0; the old
+  0.1.x line ends at 0.1.4.
 * Shade `:artifact-store-support`. Publish a self-contained jar with a POM that lists only
   `kotlin-stdlib`; disable the `pluginMaven` Gradle module metadata; do not publish the plain jar.
 * Per-module application only. Remove the root hooks (`Gradle.beforeProject`, `allprojects`, subproject
