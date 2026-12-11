@@ -49,8 +49,11 @@ compatibility validation is not Isolated Projects compatible yet, so `apiCheck` 
 - Add or update tests for behavior changes.
 - Run `./gradlew check` before pushing.
 - If you change a dependency or a build plugin, refresh the lock state and verification metadata,
-  and commit both with the change:
-  `./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256`.
+  and commit both with the change. Run both commands:
+  `./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256`
+  and `./gradlew resolveAndLockAll -Dorg.gradle.isolated-projects=false --write-verification-metadata sha256`.
+  The second command covers the Binary Compatibility Validator runtime classpath, which only exists
+  when Isolated Projects is disabled.
 - Update `README.md` when you change the DSL, a default, or other user-visible behavior.
 - Add verification as a Gradle task wired into `check`, not as a standalone script.
 - Do not commit credentials, private host names, tokens or local absolute paths. Use placeholders

@@ -380,10 +380,13 @@ build plugin, refresh both controls and commit them with the change:
 
 ```bash
 ./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256
+./gradlew resolveAndLockAll -Dorg.gradle.isolated-projects=false --write-verification-metadata sha256
 ```
 
-The verification file covers the buildscript and plugin classpaths plus every resolvable project
-configuration, including the TestKit fixtures and ktlint.
+The first command writes the lockfiles and the normal-build checksums. The second writes verification
+metadata only, with Isolated Projects disabled, so it also covers the Binary Compatibility Validator
+runtime classpath. The verification file covers the buildscript and plugin classpaths plus every
+resolvable project configuration, including the TestKit fixtures, ktlint, and the BCV runtime classpath.
 
 The published plugin jar is self-contained: the `artifact-store-support` classes are shaded into it, and the
 POM does not declare that support project as a dependency.
