@@ -2,6 +2,7 @@
 
 Status: accepted
 Date: 2026-12-09
+Revised: 2026-12-13 (settings-store reuse, all four store types, post-0.12.0 dogfooding)
 Task: `T-DZJ0M3`
 Milestone: artifact-stores 0.12.0 (`T-AKF961`)
 Roadmap: `T-Z3R7EK`
