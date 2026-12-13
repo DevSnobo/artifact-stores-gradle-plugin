@@ -26,9 +26,9 @@ on `origin/main` `18608cb`. That branch is unmerged and its commits are unsigned
 branch is the verification basis; the move task will carry its code into the new subproject. No merge was
 performed.
 
-The settings plugin keeps its current public API. The publish plugin uses the existing
-`artifact-store-support` types as they are. Nothing here requires a change to `ArtifactStore`,
-`ArtifactStoresExtension`, or the support API dump.
+The settings plugin's `ArtifactStore`/`ArtifactStoresExtension` public API does not change. The support
+API gains the catalog descriptor and service as additive types; coordinate them with the 0.8.0 freeze.
+The publish plugin shades support.
 
 ## What was verified
 
@@ -95,8 +95,9 @@ safe.
   gains publishing configuration.
 * `configureSubprojects` disappears from the DSL. `maven-publish` is applied only to the project the
   plugin is applied to.
-* `checkReposiliteAccess` and `checkReposilitePublishTarget` are project-local tasks. Running the task
-  name from the root still executes it in every project that has it.
+* The access and publish-target check tasks are project-local. Running the task name from the root still
+  executes it in every project that has it. The new plugin uses the vendor-neutral names
+  `checkArtifactStoreAccess` and `checkArtifactStorePublishTarget`.
 * The guard collects only its own project's publications. A lazy provider or a project-local task input
   replaces `projectsEvaluated`; `taskGraph.allTasks` credential validation becomes a project-local task
   dependency or a lazy check.
@@ -107,72 +108,79 @@ plugin's own Isolated Projects work; do not reuse its implementation here.
 
 ## 2. DSL name and shape
 
-**Decision:** the extension is `artifactStorePublishing { reposilite("<name>") { ... } }`. Stores are
-named instances, like `artifactStores` and its preset functions. There is no implicit store: the block
-must declare at least one `reposilite("<name>")`, and applying the plugin without a store fails with a
-clear message. 0.12.0 accepts exactly one store; a second declaration fails. The publishing extension
-configures its own store in the project; it does not read a store declared in settings.
+**Decision:** the extension is `artifactStorePublishing { publishTo("<store>") { ... } }`. Stores are
+declared once in `settings.gradle.kts` through `artifactStores { reposilite("oss") { ... } }` and the
+other presets. The publish extension references a settings store by name; it does not configure a second
+store. The publish block carries only publishing options and optional overrides. One or more `publishTo`
+targets are allowed; each target publishes the project's publications to one settings store.
 
-**Why:** the old `reposilite { }` extension is a single global block. It cannot express multiple stores
-and does not follow the artifact-stores naming. `artifactStorePublishing` is the project-level
-counterpart of `artifactStores`; `reposilite("oss")` matches the settings preset. A named store gives the
-natural key for `artifactStore.<name>.*`, the default `repositoryName`, and the generated publish task
-names. Configuring the store in the project keeps publishing independent of the settings plugin, avoids
-cross-settings reads under Isolated Projects, and separates read credentials in settings from write
-credentials in the publishing project. There are no external users, so no legacy name is kept.
+**Why:** the settings plugin is already the store model. Reusing it removes doubled URL, route, type, and
+credential configuration, keeps one source of truth, and gives the publish plugin all four store types
+(Reposilite, Nexus, Artifactory, generic) without a second preset table. A name reference is explicit and
+readable. The project still applies the plugin per module and configures only its own publishing
+repositories.
+
+**How the project sees the settings store:** the settings plugin registers a read-only
+`ArtifactStoreCatalog` build service at `settingsEvaluated`. The catalog holds a plain snapshot of each
+resolved store: name, type, repository name, base URL, releases and snapshots URLs, auth mode,
+credentials, `allowInsecure`, and `includeGroups`. The project plugin gets that service through
+`project.gradle.sharedServices` and looks up the requested store in its own configuration. It never
+reads the settings extension or another project. This is the Isolated Projects safe bridge.
 
 **Consequences:**
 
-* This is a clean break from `reposilite { }`. There is no alias and no compatibility layer. Consumers
-  rewrite the block.
-* The store name is user-visible. It drives `artifactStore.<name>.*`, the default repository name
-  (`publish...To<Name>Repository`), and diagnostics.
-* The DSL is multi-store-ready but single-store in 0.12.0. Adding `nexus`, `artifactory`, or `generic`
-  later adds functions and does not change the extension name or the existing `reposilite` block.
-* A module that resolves through the settings store and publishes through the same server configures the
-  server twice: once in `settings.gradle.kts`, once in the project. That is explicit. A later opt-in
-  "publish to the settings store named X" can be added without changing the 0.12.0 shape.
-* The plugin applies `maven-publish`; the `publishing { }` block stays standard Gradle.
+* No inline store in 0.12.0. The settings plugin and the store declaration are required. A missing store
+  fails with a clear message that names the available stores.
+* The publish plugin no longer has its own `reposilite`/`nexus`/`artifactory`/`generic` preset functions;
+  it selects a store by name.
+* A publish-only store sets `forDependencies = false` and `forPlugins = false`; the settings plugin keeps
+  it in the catalog and registers no resolution repositories.
+* Optional target overrides: `username`/`password` (write token), `repositoryName`, `routeByVersion`,
+  `publishToPrivate` (Reposilite only), `privateRepository`/`privateUrl` (Reposilite only),
+  `guardRedeploy`, `refreshSnapshots`, `includeGroups`, `enabled`.
+* Multiple targets are allowed. Per-publication routing between stores is out of scope in 0.12.0.
+* The catalog snapshot carries credentials; the configuration cache stores them. Treat the
+  configuration-cache directory as sensitive and prefer Gradle properties or CI secrets. A separate
+  write token can be kept out of the catalog by setting the target overrides.
+* The settings catalog API is additive support API and must land in the 0.8.0 line or be included in the
+  0.8.0 freeze. It does not change `ArtifactStore` or `ArtifactStoresExtension`.
 
-**Follow-ups:** `T-CRH9E6` adds the remaining presets and multiple stores. `T-7VXYVZ` covers a possible
-settings-store reference and the unified store configuration. `T-W8KEPY` documents the DSL.
+**Follow-ups:** `T-EC4VBG` (catalog), `T-5R9CJ6` (credential keys), `T-CRH9E6` (per-publication routing
+and vendor-specific deep guards), `T-W8KEPY` (docs).
 
 ## 3. Store model
 
-**Decision:** one Reposilite store in 0.12.0. Use the support
-`ArtifactStoreProfile` / `ArtifactStoreProfiles`, `ArtifactStoreType.REPOSILITE`, `AuthType`,
-`StoreFieldNames`, `StoreValues`, and the URI helpers. Do not reuse the frozen `ArtifactStore` or
-`ArtifactStoresExtension` classes: they live in the settings plugin module, and the publish plugin shades
-only `:artifact-store-support`. Do not add Nexus, Artifactory, or generic stores in 0.12.0. Their support
-and multiple stores are `T-CRH9E6`.
+**Decision:** all four store types from the start: Reposilite, Nexus, Artifactory, and generic. The store
+model is the settings plugin's existing `ArtifactStore` model, reused through the catalog. The publish
+plugin has no second store model and no second preset table. The publishing layer is vendor-neutral: it
+uses the store's `releasesUrl`, `snapshotsUrl`, auth mode, `allowInsecure`, and repository name. Route
+selection by version works for every type. Reposilite keeps its private route and deep diagnostics as
+extras; Nexus, Artifactory, and generic use the generic path.
 
-**Why:** 0.12.0 is a move milestone. Expanding the store model increases the implementation and test
-surface without helping the move. The support types already define the vendor-neutral profiles, field
-names, and authentication model, so the later expansion is additive. Reusing `ArtifactStore` would force
-the publish plugin to shade the settings plugin, which is wrong and couples the two public APIs. The
-0.8.0 API freeze must not be broken: the publish plugin uses the support API as it is and keeps its own
-publish-specific fields in its own module.
+**Why:** this is the same four-preset model as the artifact-stores plugin, so publishing and resolution
+cannot drift. Reusing the settings stores gives the publish plugin all four types for free. The 0.8.0
+settings public DSL does not change; the catalog descriptor and service are additive support API. A store
+with both `forDependencies` and `forPlugins` false is still resolved and listed in the catalog, so a
+publish-only store works without registering resolution repositories.
 
 **Consequences:**
 
-* The publish store type is a publish-specific class with the shared field names (`url`, `releasesUrl`,
-  `snapshotsUrl`, `releasesRepository`, `snapshotsRepository`, `repositoryName`, `username`, `password`,
-  `auth`, `headerName`, `headerValue`, `allowInsecure`, `includeGroups`) plus the publish fields
-  (`routeByVersion`, `publishToPrivate`, `privateRepository`, `privateUrl`, `guardRedeploy`,
-  `refreshSnapshots`).
-* Reposilite uses `AuthType.BASIC`. `HEADER` and `NONE` come from the shared enum and are available for
-  the later presets; 0.12.0 documents BASIC as the Reposilite default.
-* Both plugin jars contain the same shaded `net.snobo.artifactstores.support` classes. The two plugins
-  must be released together from the same tag so those classes are identical. Do not let the publish
-  plugin depend on a different support version. This becomes a release constraint for `T-TW9MA7`.
-* `ArtifactStoreProfiles` remains the single source for defaults. If `T-9HQHPJ` changes the Reposilite
-  default URL or `allowInsecure` default in 0.8.0, the publish plugin inherits that change. Do not
-  hard-code a second copy.
-* The publish plugin's own API is not frozen in 0.12.0. `T-JYVV43` adds binary compatibility and the
-  Gradle 10 checks later. The 0.12.0 DSL is chosen so adding presets is not a breaking change.
+* The publishing repository registration, release/snapshot route selection, and a generic Maven guard
+  use the store snapshot for every type.
+* Reposilite-only extras: `publishToPrivate`, `privateRepository`/`privateUrl`, the `/api/auth/me` and
+  `/api/maven/details` checks, and the redeployment setting. For other types, a generic HTTP check on the
+  target URL and a generic POM existence check at the publication coordinates replace them.
+* The task names become vendor-neutral (`checkArtifactStoreAccess`,
+  `checkArtifactStorePublishTarget`) with Reposilite-specific detail inside. The old Reposilite-only
+  names are not kept; there are no external users.
+* The catalog snapshot is the single source for type, URLs, repository name, auth, and credentials. The
+  0.8.0 `ArtifactStore`/`ArtifactStoresExtension` API is unchanged. The support API adds the descriptor
+  and catalog types; coordinate with `T-PHKRBN`/`T-VSFKAA` so they are part of the 0.8.0 freeze.
+* Both plugin jars still contain the shaded support classes; release them together from the same tag.
+* The publish plugin's own API is unfrozen until `T-JYVV43`.
 
-**Follow-ups:** `T-CRH9E6` (vendor-neutral and multiple stores), `T-JYVV43` (publish plugin API freeze),
-`T-TW9MA7` (release the two plugins together and check the duplicated support classes).
+**Follow-ups:** `T-EC4VBG` (catalog), `T-CRH9E6` (per-publication routing and vendor-specific deep
+guards), `T-JYVV43` (publish plugin API freeze), `T-TW9MA7` (release together).
 
 ## 4. Distribution
 
@@ -210,130 +218,144 @@ compatibility matrix. `T-JYVV43` covers the compatibility flags and the API chec
 
 ## 5. Self-dogfooding
 
-**Decision:** do not apply the publish plugin to the artifact-stores build. Keep the repository's own
-publishing hand-written (or move it to build logic, never to the plugin under test). Continue dogfooding
-only the settings plugin from the Portal. Rely on the TestKit suite, the release workflow, and a separate
-example consumer.
+**Decision:** do not apply the publish plugin to the artifact-stores build before 0.12.0 is published.
+The 0.12.0 release is produced by the current hand-written publishing blocks. After 0.12.0 is public,
+apply the last published `net.snobo.artifact-stores.publish` to the artifact-stores build and publish
+subsequent releases with it. The normal build resolves the plugin from the Gradle Plugin Portal, so a
+public clone remains buildable without private infrastructure. The publishing repository and credentials
+stay release-only.
 
-**Why:** a plugin cannot configure or version the build that produces it. Applying the last published
-version is possible, but it creates a bootstrap dependency and can lock out a release if that version is
-broken. The public clone must build without private infrastructure; the hand-written publishing blocks
-already do that, because they add a remote repository only when `reposiliteUrl` is set. TestKit covers
-the plugin under test, the release workflow covers the published artifact, and the example consumer
-covers real application.
+**Why:** a plugin cannot configure the build that produces it. The first release must be published by the
+hand-written block because the plugin does not exist yet. After that, applying the published plugin is
+the self-sustaining cycle: 0.12.0 publishes 0.12.1, 0.12.1 publishes 0.12.2, and so on. The Portal is
+public, so the build does not need a private repository to configure; only the actual upload needs the
+release credentials. This is the intended dogfooding; the earlier wording only meant "not before the
+first public release."
 
 **Consequences:**
 
-* The artifact-stores build keeps its current `publishing { repositories { ... } }` blocks. The new
-  subproject gets its own block. `net.snobo.artifact-stores.publish` does not appear in the build's
-  `plugins` block.
-* The settings plugin stays dogfooded from the Portal. It does not configure the build's publishing, so
-  it is a safe resolution test.
-* `T-HSRBV2` is the end-to-end test: it applies the published plugin and publishes to a local store. It
-  is not part of the main build's configuration.
-* If self-dogfooding is wanted later, add it as a separate opt-in example or a release-workflow smoke
-  test, not as a normal-build dependency.
+* The 0.12.0 release is published by the hand-written blocks.
+* The next release applies the last published plugin to `:artifact-store-support` and
+  `:artifact-stores-publish` (and any other publishing module). The hand-written blocks are removed at
+  that point.
+* The build's `plugins` block declares the last stable published version, as the settings plugin dogfood
+  does today. The `dogfood-version` check can cover both plugin ids.
+* The normal build remains free of private infrastructure; the release workflow supplies the repository
+  URL and tokens only for the upload.
+* If the published plugin is broken, the release can fall back to the hand-written block for one release;
+  document that escape hatch.
 
-**Follow-ups:** `T-HSRBV2` (example consumer), `T-TW9MA7` (optional release smoke test), `T-W8KEPY`
-(docs).
+**Follow-ups:** `T-3CR9D7` (apply the published plugin after 0.12.0; blocked by `T-2W0CW6` and
+`T-TW9MA7`), `T-TW9MA7` (release workflow), `T-W8KEPY` (docs).
 
 ## 6. Credentials and URLs
 
-**Decision:** unify on `artifactStore.<name>.*` through `StoreFieldNames` and `StoreValues`. The store
-name is the name in `artifactStorePublishing { reposilite("<name>") { ... } }`. Precedence is the same
-as the artifact-stores plugin: DSL value, then Gradle property, then environment variable, then preset
-default. Drop `reposiliteUrl`, `reposilitePublisher`, `reposiliteToken`, `reposiliteUsername`, and the
-`REPOSILITE_*` environment variables from the new plugin. There is no compatibility shim. Remove the
-`consume-support` bridge. One credential pair belongs to one store. For separate read and write tokens,
-use two store names (for example `oss` for settings reads and `oss-publish` for publishing) or set the
-credentials in the DSL.
+**Decision:** the settings store is the source for URLs, routes, type, auth mode, and credentials.
+Declare it once in `settings.gradle.kts` with `artifactStores { ... }`; the publish target references it
+by name. The publish plugin reads the resolved store from the catalog; it does not read
+`reposiliteUrl`/`reposilitePublisher`/`reposiliteToken` and does not configure a second store. Drop the
+old `reposilite*` keys and the `consume-support` bridge. No compatibility shim.
 
-**Why:** the artifact-stores plugin already defines the property names, environment names, normalization,
-and precedence in `StoreValues`. Using it gives one vocabulary for resolution and publishing, one set of
-docs, and one validation path. The old repository is deleted, so no old key must survive. One credential
-pair per store matches the frozen `ArtifactStore` model; publish-only credential fields would be a
-support API change after the 0.8.0 freeze. Distinct store names are explicit and work with the existing
-model.
+Optional write-token overrides belong to the publish target: `username`/`password` in the target block,
+or `artifactStore.<name>.publishUsername`/`publishPassword` (and
+`ARTIFACT_STORE_<NAME>_PUBLISH_USERNAME`/`_PUBLISH_PASSWORD`). They default to the settings store's
+resolved credentials. This supports separate read and write tokens without duplicating the URL, routes,
+or type. For header auth, the equivalent overrides are `publishHeaderName`/`publishHeaderValue`.
+
+**Why:** the settings plugin already defines the `artifactStore.<name>.*` property/environment names,
+normalization, and precedence. Reusing the resolved store removes doubled configuration and keeps one
+vocabulary. The write-token override is the one genuinely different value between reading and publishing;
+it is explicit and optional.
 
 **Consequences and migration:**
 
 | Old form | New form |
 | --- | --- |
-| `reposiliteUrl` / `REPOSILITE_URL` | `artifactStore.<name>.url` / `ARTIFACT_STORE_<NAME>_URL` |
-| `reposilitePublisher` / `REPOSILITE_PUBLISHER` | `artifactStore.<name>.username` / `ARTIFACT_STORE_<NAME>_USERNAME` (the Reposilite token name) |
+| `reposiliteUrl` / `REPOSILITE_URL` | `artifactStore.<name>.url` / `ARTIFACT_STORE_<NAME>_URL` in `artifactStores` |
+| `reposilitePublisher` / `REPOSILITE_PUBLISHER` | `artifactStore.<name>.username` / `ARTIFACT_STORE_<NAME>_USERNAME` (read token), or `.publishUsername` / `_PUBLISH_USERNAME` (write token) |
 | `reposiliteUsername` / `REPOSILITE_USERNAME` | removed; use `username` |
-| `reposiliteToken` / `REPOSILITE_TOKEN` | `artifactStore.<name>.password` / `ARTIFACT_STORE_<NAME>_PASSWORD` (the token secret) |
-| `-PreposilitePublisher=... -PreposiliteToken=...` | `-PartifactStore.<name>.username=... -PartifactStore.<name>.password=...` |
-| `~/.gradle/gradle.properties` `reposilite*` | `artifactStore.<name>.url`, `.username`, `.password` |
-| `reposilite { publisher/token }` | `artifactStorePublishing { reposilite("<name>") { username/password } }` |
-| `consume-support` bridge in `settings.gradle.kts` | removed; `artifactStores { reposilite("<name>") { ... } }` reads `artifactStore.<name>.*` directly |
+| `reposiliteToken` / `REPOSILITE_TOKEN` | `artifactStore.<name>.password` / `ARTIFACT_STORE_<NAME>_PASSWORD` (read), or `.publishPassword` / `_PUBLISH_PASSWORD` (write) |
+| `-PreposilitePublisher=... -PreposiliteToken=...` | `-PartifactStore.<name>.publishUsername=... -PartifactStore.<name>.publishPassword=...` |
+| `~/.gradle/gradle.properties` `reposilite*` | `artifactStore.<name>.url/username/password`, plus optional `.publishUsername/.publishPassword` |
+| `reposilite { publisher/token }` | `artifactStorePublishing { publishTo("<name>") { username/password } }` |
+| `consume-support` bridge | removed; the settings plugin reads `artifactStore.<name>.*` directly |
 
-* `URL`, `RELEASES_URL`, `SNAPSHOTS_URL`, `RELEASES_REPOSITORY`, `SNAPSHOTS_REPOSITORY`, `USERNAME`,
-  `PASSWORD`, `HEADER_NAME`, and `HEADER_VALUE` come from `StoreField`; the names are
-  `artifactStore.<name>.<field>` and `ARTIFACT_STORE_<NAME>_<FIELD>`.
-* For Reposilite, `username` is the access-token name and `password` is the token secret. The docs must
-  say this explicitly; the old "publisher/token" names do not return.
-* `privateRepository` and `privateUrl` stay publish-specific. The settings store has no private route.
-  The private route defaults to `private`.
-* `repositoryName` defaults to the store name, not the old `Reposilite`. Task names follow
-  (`publish<Publication>PublicationTo<Name>Repository`).
-* If the settings store and the publish store share a name, they share URL and credentials. For separate
-  read and write tokens, use distinct names and set the publish store's URL too, or set `url` in the
-  publish DSL.
-* The repository's own build may keep `reposilite*` for its hand-written publishing until `T-TW9MA7`
-  migrates the release workflow. The new plugin never reads those keys. Prefer one vocabulary in the new
-  repository; do not make the plugin depend on the old names.
+* The publish target's `username`/`password` default to the settings store's resolved credentials. Set
+  the publish overrides only when the write token differs.
+* The catalog snapshot carries the settings store's resolved credentials. The configuration cache stores
+  them; treat the configuration-cache directory as sensitive and prefer Gradle properties/CI secrets. A
+  separate write token can be kept out of the catalog by using the publish overrides.
+* `privateRepository`/`privateUrl` stay publish-specific, Reposilite only. The private route defaults to
+  `private`.
+* `repositoryName` defaults to the settings store's `repositoryName`; the target can override it.
+* The repository's own build may keep `reposilite*` for the hand-written 0.12.0 release until the
+  post-0.12.0 dogfood task migrates it. The new plugin never reads those keys.
+* For multiple targets, each `publishTo` uses its own store/overrides. Target repository names must be
+  unique; the plugin fails with a clear message otherwise.
 
-**Follow-ups:** `T-5R9CJ6` migrates the keys and removes the bridge (it blocks `T-2W0CW6`); `T-TW9MA7`
-for CI and release environment names; `T-FMEQ6B` for scoped tokens and transport hardening; `T-9SVGWQ`
-for consumer migration.
+**Follow-ups:** `T-5R9CJ6` (credential keys and bridge), `T-EC4VBG` (catalog), `T-TW9MA7` (CI/release
+env names), `T-FMEQ6B` (scoped tokens/transport), `T-9SVGWQ` (consumer migration).
 
 ## 0.12.0 scope
 
-* Move the main sources, tests, and fixtures into `:artifact-stores-publish`; package
+* Add the settings store catalog (`T-EC4VBG`): a serializable store descriptor and a read-only build
+  service in `artifact-store-support`, registered by `net.snobo.artifact-stores` at `settingsEvaluated`.
+  Include publish-only stores (`forDependencies` and `forPlugins` both false) in the catalog.
+* Move the publish sources, tests, and fixtures into `:artifact-stores-publish`; package
   `net.snobo.artifactstores.publish`; plugin id `net.snobo.artifact-stores.publish`; implementation
-  artifact `net.snobo:artifact-stores-publish`. The first release in the new repository is 0.12.0; the old
-  0.1.x line ends at 0.1.4.
-* Shade `:artifact-store-support`. Publish a self-contained jar with a POM that lists only
-  `kotlin-stdlib`; disable the `pluginMaven` Gradle module metadata; do not publish the plain jar.
+  artifact `net.snobo:artifact-stores-publish`. The first release in the new repository is 0.12.0; the
+  old 0.1.x line ends at 0.1.4.
+* Shade `:artifact-store-support`; POM only `kotlin-stdlib`; no `pluginMaven` module metadata; no plain
+  jar.
 * Per-module application only. Remove the root hooks (`Gradle.beforeProject`, `allprojects`, subproject
   `afterEvaluate`, `projectsEvaluated`). Apply `maven-publish` to the applied project.
-* DSL `artifactStorePublishing { reposilite("<name>") { ... } }`; one store; no implicit store.
-* Credentials and URLs on `artifactStore.<name>.*`; drop the old keys and the pre-move bridge.
-* Portal and Reposilite distribution, following the settings plugin's release workflow and
+* DSL `artifactStorePublishing { publishTo("<store>") { ... } }`; stores come from the settings catalog;
+  one or more targets; no inline store; no second preset table.
+* Vendor-neutral publishing for Reposilite, Nexus, Artifactory, and generic: release/snapshot URL
+  selection by version, a generic Maven guard at the publication coordinates, and a generic reachability
+  check. Keep the Reposilite private route and deep diagnostics as extras when the store type is
+  Reposilite.
+* Credentials/URLs: the settings store is the source; optional `artifactStore.<name>.publish*` overrides;
+  drop `reposilite*` and the bridge (`T-5R9CJ6`).
+* Distribution: Portal and Reposilite, following the settings plugin's release workflow and
   `PORTAL_PUBLISH` gate.
-* No self-application in the artifact-stores build; keep the repository's own publishing hand-written.
+* Self-dogfooding: 0.12.0 is published by the hand-written blocks; after 0.12.0 is public, apply the
+  last published plugin to the artifact-stores build for the next release (`T-3CR9D7`).
 * Pre-move fixes: `T-0NDS6B` (configuration cache), `T-CPSWHJ` (Isolated Projects), `T-VKAP3H`
   (dry-run, diagnostics, version, guard scope), `T-XGSHZY` (TestKit Gradle version), `T-5R9CJ6`
-  (credentials and bridge), and the support consumption already implemented on the `consume-support`
-  branch (`T-C94WTE`, `T-G0NXVX`).
+  (credentials and bridge), `T-EC4VBG` (catalog), and the support consumption already implemented on the
+  `consume-support` branch (`T-C94WTE`, `T-G0NXVX`).
 * Post-move: `T-TW9MA7` (CI and release), `T-CBZ7WX` (signing and POM metadata), `T-W8KEPY` (docs and
-  matrix), `T-HSRBV2` (example consumer), `T-7VXYVZ` (unified store configuration), `T-CRH9E6`
-  (vendor-neutral and multiple stores), `T-FMEQ6B` (token and transport hardening), `T-JYVV43` (API
-  freeze, binary compatibility, Gradle 10), `T-9SVGWQ` (consumer migration and old repository
-  retirement).
+  matrix), `T-HSRBV2` (example consumer), `T-CRH9E6` (per-publication routing and vendor-specific deep
+  guards), `T-FMEQ6B` (token and transport hardening), `T-JYVV43` (API freeze, binary compatibility,
+  Gradle 10), `T-9SVGWQ` (consumer migration and old repository retirement), `T-3CR9D7` (post-0.12.0
+  self-dogfooding).
 
 ## Out of scope
 
-* Nexus, Artifactory, and generic stores; multiple stores per project; per-publication routing between
-  stores. See `T-CRH9E6`.
+* Inline store configuration in the publish plugin. The settings plugin is the single store model.
+* Per-publication routing between different stores. See `T-CRH9E6`.
+* Vendor-specific deep guards for Nexus and Artifactory beyond the generic Maven check. See
+  `T-CRH9E6`/`T-FMEQ6B`.
 * A root application convenience. If it is wanted, it is a separate opt-in settings-level plugin.
 * Signing and POM metadata for consumer publications. See `T-CBZ7WX`.
 * Scoped token provisioning and transport hardening. See `T-FMEQ6B`.
 * Binary compatibility and API freeze for the publish plugin. See `T-JYVV43`.
 * Migrating consumers and deleting the old repository. See `T-9SVGWQ`.
-* Any change to the artifact-stores 0.8.0 public API. See `T-PHKRBN`.
+* Any change to the 0.8.0 settings public API. The catalog types are additive support API and must be
+  coordinated with `T-PHKRBN`/`T-VSFKAA`.
 * Configuration-cache support for the publish upload path. It is a Gradle limitation on
   `PublishToMavenRepository` with explicit credentials; the plugin does not claim it.
-* Applying the publish plugin to the artifact-stores build.
+* Self-dogfooding before the first public 0.12.0 release.
 
 ## Affected task keys
 
 * This decision: `T-DZJ0M3`
 * Move and milestone: `T-2W0CW6`, `T-AKF961`, `T-Z3R7EK`
-* Pre-move: `T-0NDS6B`, `T-CPSWHJ`, `T-VKAP3H`, `T-XGSHZY`, `T-5R9CJ6` (new)
-* Post-move: `T-TW9MA7`, `T-CBZ7WX`, `T-W8KEPY`, `T-HSRBV2`, `T-7VXYVZ`, `T-CRH9E6`, `T-FMEQ6B`,
-  `T-JYVV43`, `T-EJRN7N` (new), `T-9SVGWQ`
+* Pre-move: `T-0NDS6B`, `T-CPSWHJ`, `T-VKAP3H`, `T-XGSHZY`, `T-5R9CJ6` (new), `T-EC4VBG` (new
+  catalog)
+* Post-move: `T-TW9MA7`, `T-CBZ7WX`, `T-W8KEPY`, `T-HSRBV2`, `T-CRH9E6`, `T-FMEQ6B`, `T-JYVV43`,
+  `T-9SVGWQ`, `T-EJRN7N` (new), `T-3CR9D7` (new post-0.12.0 dogfood)
 * 0.8.0 API freeze and secure defaults: `T-PHKRBN`, `T-VSFKAA`, `T-9HQHPJ`
 * Settings plugin Isolated Projects (separate): `T-3V4EG9`
 
@@ -342,35 +364,38 @@ for consumer migration.
 | # | Question | Decision |
 | --- | --- | --- |
 | 1 | Application model | Per-module project plugin only in 0.12.0. Remove root application. A future root convenience is a separate opt-in settings-level plugin. |
-| 2 | DSL name and shape | `artifactStorePublishing { reposilite("<name>") { ... } }`. Named store, no implicit store, one store in 0.12.0. Publishing configures its own store; it does not read the settings store. |
-| 3 | Store model | One Reposilite store in 0.12.0, built on the support profile/values/auth types. Vendor-neutral presets and multiple stores come later in `T-CRH9E6`. |
+| 2 | DSL name and shape | `artifactStorePublishing { publishTo("<store>") { ... } }`. The store is declared once in `settings.gradle.kts`; the publish block references it by name. One or more targets. No inline store. |
+| 3 | Store model | All four types from the start: Reposilite, Nexus, Artifactory, generic. Reuse the settings `ArtifactStore` model through the catalog. The publishing layer is vendor-neutral; Reposilite keeps its private route and deep diagnostics as extras. |
 | 4 | Distribution | Both. Gradle Plugin Portal (primary, gated by `PORTAL_PUBLISH`) and Reposilite (snapshots, mirror, continuity). |
-| 5 | Self-dogfooding | Do not apply the publish plugin to the artifact-stores build. Keep hand-written publishing; dogfood only the settings plugin. TestKit, the release workflow, and the example consumer cover the plugin. |
-| 6 | Credentials and URLs | Unify on `artifactStore.<name>.*` via `StoreFieldNames`/`StoreValues`. Drop `reposilite*` and the bridge. One credential pair per store; distinct store names for separate read/write tokens. |
+| 5 | Self-dogfooding | 0.12.0 is published by the hand-written blocks. After 0.12.0 is public, apply the last published plugin to the artifact-stores build for the next release. The build resolves it from the Portal, so a clean clone needs no private infrastructure. |
+| 6 | Credentials and URLs | The settings store is the source (`artifactStore.<name>.*`). Optional `artifactStore.<name>.publishUsername`/`publishPassword` (and header equivalents) for a separate write token. Drop `reposilite*` and the bridge. No compatibility shim. |
 
 ## Next task order
 
 Immediate, before the move:
 
-1. `T-CPSWHJ` — implement the per-module model and remove the Isolated Projects blockers. This is the
-   first task after this record.
-2. `T-0NDS6B` — configuration-cache work. It can run in parallel with `T-CPSWHJ`.
-3. `T-VKAP3H` — dry-run, diagnostics, lazy version, and guard scope. It can run in parallel.
-4. `T-XGSHZY` — TestKit Gradle version input and matrix alignment. It can run in parallel.
-5. `T-5R9CJ6` — migrate to `artifactStore.<name>.*` and remove the pre-move bridge. It blocks the move.
-6. `T-2W0CW6` — move the plugin into `:artifact-stores-publish`. It also waits on the existing
+1. `T-EC4VBG` — add the settings store catalog and its TestKit coverage. It is the bridge for the new
+   design and blocks the credential task and the move.
+2. `T-CPSWHJ` — implement the per-module model and remove the Isolated Projects blockers. The project
+   plugin reads the catalog in its own context.
+3. `T-0NDS6B` — configuration-cache work, including catalog serialization. It can run in parallel with
+   `T-CPSWHJ`.
+4. `T-VKAP3H` — dry-run, diagnostics, lazy version, and guard scope. It can run in parallel.
+5. `T-XGSHZY` — TestKit Gradle version input and matrix alignment. It can run in parallel.
+6. `T-5R9CJ6` — credential keys and bridge removal. It depends on the catalog.
+7. `T-2W0CW6` — move the plugin into `:artifact-stores-publish`. It also waits on the existing
    repository and milestone blockers (`T-PTQ7RD`, `T-V76BM4`) and on closing `T-C94WTE` when the
    support-consumption branch lands. Those are outside this decision. Do not start it in this session.
 
 After the move:
 
-7. `T-TW9MA7` — CI and release integration.
-8. `T-CBZ7WX` — signing and POM metadata.
-9. `T-W8KEPY` — docs and compatibility matrix.
-10. `T-HSRBV2` — example consumer.
-11. `T-7VXYVZ` — unify publish store configuration with `artifactStores`.
-12. `T-CRH9E6` — vendor-neutral publishing and multiple stores.
+8. `T-TW9MA7` — CI and release integration.
+9. `T-CBZ7WX` — signing and POM metadata.
+10. `T-W8KEPY` — docs and compatibility matrix.
+11. `T-HSRBV2` — example consumer.
+12. `T-CRH9E6` — per-publication routing and vendor-specific deep guards.
 13. `T-FMEQ6B` — token, transport, and publish-operation hardening.
 14. `T-JYVV43` — publish plugin API freeze, binary compatibility, and Gradle 10 checks.
 15. `T-9SVGWQ` — migrate consumers and retire the old repository.
-16. `T-EJRN7N` — evaluate the opt-in settings-level root mode (low priority, after the move).
+16. `T-EJRN7N` — evaluate the opt-in settings-level root mode (low priority).
+17. `T-3CR9D7` — apply the published publish plugin to the artifact-stores build after 0.12.0.
