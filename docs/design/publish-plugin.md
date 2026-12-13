@@ -125,7 +125,9 @@ repositories.
 resolved store: name, type, repository name, base URL, releases and snapshots URLs, auth mode,
 credentials, `allowInsecure`, and `includeGroups`. The project plugin gets that service through
 `project.gradle.sharedServices` and looks up the requested store in its own configuration. It never
-reads the settings extension or another project. This is the Isolated Projects safe bridge.
+reads the settings extension or another project. This is the design for the Isolated Projects safe
+bridge. `T-EC4VBG` must prove that the build service serializes under the configuration cache and
+works with `--isolated-projects`.
 
 **Consequences:**
 
