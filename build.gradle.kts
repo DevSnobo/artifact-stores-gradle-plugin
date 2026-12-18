@@ -20,7 +20,7 @@ plugins {
     kotlin("jvm") version "2.5.0"
     `java-gradle-plugin`
     `maven-publish`
-    id("org.jlleitschuh.gradle.ktlint") version "15.0.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
     id("com.gradleup.shadow") version "9.6.1"
     // Publishes the plugin to the Gradle Plugin Portal. Only the release workflow runs the upload.
     id("com.gradle.plugin-publish") version "2.2.1"
