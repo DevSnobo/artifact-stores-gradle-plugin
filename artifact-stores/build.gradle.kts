@@ -29,6 +29,11 @@ group = "net.snobo"
 // The release workflow passes the version from the release tag. Every other build is a local snapshot.
 version = providers.gradleProperty("version").orElse("local-SNAPSHOT").get()
 
+base {
+    // The subproject moved from the root project, whose name is the published implementation artifactId.
+    archivesName.set("artifact-stores-gradle-plugin")
+}
+
 kotlin {
     jvmToolchain(21)
     compilerOptions {
@@ -155,6 +160,9 @@ publishing {
 afterEvaluate {
     extensions.configure<PublishingExtension> {
         publications.named<MavenPublication>("pluginMaven") {
+            // Keep the published implementation artifact at its 0.7.x coordinate. The plugin marker
+            // net.snobo.artifact-stores.gradle.plugin still points at this artifact.
+            artifactId = "artifact-stores-gradle-plugin"
             pom.withXml {
                 val root = asNode()
                 root.children().filterIsInstance<Node>().forEach { container ->
