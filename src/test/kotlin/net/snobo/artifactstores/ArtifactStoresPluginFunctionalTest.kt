@@ -420,14 +420,59 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
-    fun `a preset without a configuration block uses the store defaults`() {
-        settings("reposilite(\"oss\")", extra = printRepositories())
+    fun `a reposilite store without a url fails instead of defaulting to localhost`() {
+        settings("reposilite(\"oss\")")
         write("build.gradle.kts", "plugins { `java-library` }")
 
-        val result = runner("help").build()
+        val failure = runner("help").buildAndFail()
 
-        assertTrue(result.output.contains("REPO=oss-Releases http://127.0.0.1:8080/releases"), result.output)
-        assertTrue(result.output.contains("REPO=oss-Snapshots http://127.0.0.1:8080/snapshots"), result.output)
+        assertTrue(
+            failure.output.contains("Artifact store 'oss' (reposilite) has no releases repository"),
+            failure.output,
+        )
+        assertTrue(failure.output.contains("artifactStore.oss.url"), failure.output)
+        assertTrue(failure.output.contains("ARTIFACT_STORE_OSS_URL"), failure.output)
+        assertTrue(!failure.output.contains("http://127.0.0.1:8080"), failure.output)
+    }
+
+    @Test
+    fun `a reposilite store uses the url from a Gradle property`() {
+        credentials()
+        resolutionProject(
+            """
+            reposilite("oss") {
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+
+        val result = runner("resolveProbe", "-PartifactStore.oss.url=${stub.baseUrl}").build()
+
+        assertTrue(result.output.contains("probe-1.0.jar"), result.output)
+        val requests = stub.requests.filter { it.path.startsWith("/releases/net/snobo/probe/") }
+        assertTrue(requests.isNotEmpty(), "expected artifact requests, got ${stub.requests}")
+    }
+
+    @Test
+    fun `a reposilite store uses the url from the environment`() {
+        credentials()
+        resolutionProject(
+            """
+            reposilite("oss") {
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+
+        val result =
+            runner(
+                "resolveProbe",
+                extraEnvironment = mapOf("ARTIFACT_STORE_OSS_URL" to stub.baseUrl),
+            ).build()
+
+        assertTrue(result.output.contains("probe-1.0.jar"), result.output)
+        val requests = stub.requests.filter { it.path.startsWith("/releases/net/snobo/probe/") }
+        assertTrue(requests.isNotEmpty(), "expected artifact requests, got ${stub.requests}")
     }
 
     @Test
