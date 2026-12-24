@@ -455,11 +455,12 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
-    fun `warns about plain HTTP outside loopback and about stores that register nowhere`() {
+    fun `warns about plain HTTP outside loopback with allowInsecure true and about stores that register nowhere`() {
         settings(
             """
             reposilite("plain") {
                 url = uri("http://localhost:8080")
+                allowInsecure = true
             }
             reposilite("unused") {
                 forDependencies = false
@@ -477,12 +478,11 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
-    fun `plain HTTP with allowInsecure false fails with the store name and the URL`() {
+    fun `plain HTTP outside loopback fails by default with the store name and the URL`() {
         settings(
             """
             reposilite("plain") {
                 url = uri("http://localhost:8080")
-                allowInsecure = false
             }
             """,
         )
@@ -493,6 +493,26 @@ class ArtifactStoresPluginFunctionalTest {
         assertTrue(failure.output.contains("Artifact store 'plain' resolves to plain HTTP"), failure.output)
         assertTrue(failure.output.contains("http://localhost:8080/releases"), failure.output)
         assertTrue(failure.output.contains("'allowInsecure' is false"), failure.output)
+        assertTrue(failure.output.contains("127.0.0.1"), failure.output)
+    }
+
+    @Test
+    fun `plain HTTP to the loopback address resolves without allowInsecure`() {
+        resolutionProject(
+            """
+            reposilite("oss") {
+                url = uri("${stub.baseUrl}")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+
+        val result = runner("resolveProbe").build()
+
+        assertTrue(result.output.contains("probe-1.0.jar"), result.output)
+        assertTrue(!result.output.contains("is reached over plain HTTP"), result.output)
+        val requests = stub.requests.filter { it.path.startsWith("/releases/net/snobo/probe/") }
+        assertTrue(requests.isNotEmpty(), "expected artifact requests, got ${stub.requests}")
     }
 
     @Test

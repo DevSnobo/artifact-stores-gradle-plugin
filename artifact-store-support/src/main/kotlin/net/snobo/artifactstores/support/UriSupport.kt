@@ -36,5 +36,8 @@ fun URI.withRoute(route: String): URI {
 
 fun URI.isPlainHttp(): Boolean = scheme.equals("http", ignoreCase = true)
 
-/** Gradle only treats the literal loopback address 127.0.0.1 as secure. */
+/**
+ * Gradle only treats the literal loopback address 127.0.0.1 as secure over plain HTTP. `localhost` and the
+ * IPv6 loopback `[::1]` still need the insecure protocol opt-in.
+ */
 fun URI.isLoopback(): Boolean = host == "127.0.0.1"
