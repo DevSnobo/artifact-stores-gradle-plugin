@@ -177,8 +177,7 @@ The jar is self-contained: `net.snobo:artifact-store-support` is shaded into it.
 dependency on `artifact-store-support`, Gradle module metadata is disabled for `pluginMaven`, and the plain
 jar is not published.
 The plugin marker `net.snobo.artifact-stores.publish:net.snobo.artifact-stores.publish.gradle.plugin` points
-at `net.snobo:artifact-stores-publish`. The old `net.snobo.publish` id and `publish-gradle-plugin` coordinate
-are not kept.
+at `net.snobo:artifact-stores-publish`. The retired `publish-gradle-plugin` id and coordinate are not kept.
 
 ## Development
 
