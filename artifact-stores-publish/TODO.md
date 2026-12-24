@@ -1,0 +1,60 @@
+# TODO
+
+Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publish`).
+
+## Next up
+
+- [ ] **Move the docs and add compatibility matrix columns** (`T-W8KEPY`). Integrate this README into the
+      root docs, add publish-plugin columns to the compatibility matrix, and add the workspace consumer
+      migration note.
+- [ ] **CI and release integration** (`T-TW9MA7`). Add the publish TestKit suite to the Gradle 8.14.7/wrapper
+      and Windows jobs, add `publishPlugins --validate-only` for the new id, publish marker and
+      implementation from release tags, and include the new jars in the release assets glob.
+- [ ] **Signing and POM metadata for consumer publications** (`T-CBZ7WX`). Published POMs currently carry
+      Gradle's defaults only. Fill `name`, `description`, `url`, licenses, developers and SCM from
+      conventions, and sign only when a key is available.
+- [ ] **Per-publication routing, private route and vendor-specific deep guards** (`T-CRH9E6`). Deferred from
+      0.8.0: per-target `routeByVersion`, `publishToPrivate`, `privateRepository`, `privateUrl`,
+      `guardRedeploy`, `refreshSnapshots`, an `includeGroups` override, and vendor-specific deep checks for
+      Nexus and Artifactory.
+- [ ] **Token and transport hardening** (`T-FMEQ6B`). Scoped token provisioning and transport hardening.
+- [ ] **API freeze and binary compatibility** (`T-JYVV43`). Add BCV and an API dump for this plugin, mark
+      experimental DSL with `@Incubating`, and re-run configuration-cache and Isolated Projects checks.
+- [ ] **Apply the published plugin after 0.8.0** (`T-3CR9D7`). Replace the hand-written blocks with
+      `artifactStorePublishing { publishTo(...) }` after 0.8.0 is public.
+- [ ] **Retire the old repository and migrate consumers** (`T-9SVGWQ`). Archive/delete
+      `publish-gradle-plugin` and migrate workspace consumers to the new id.
+
+## Waiting on a decision
+
+- [ ] **Snapshot cache default.** `refreshSnapshots` is deferred; decide whether the default stays off with
+      `--refresh-dependencies` as the documented way to see a fresh snapshot.
+- [ ] **HTTPS.** The plugin handles `https`; `allowInsecure = false` fails plain HTTP builds outside the
+      literal loopback `127.0.0.1`. Still open: Reposilite TLS termination, reverse proxy, and truststore
+      setup for a self-signed certificate.
+
+## Verified in this version
+
+- [x] Per-module project plugin: no `Gradle.beforeProject`, `allprojects`, subproject `afterEvaluate` or
+      `projectsEvaluated`; `maven-publish` is applied only to the module that applies the plugin.
+- [x] Stores come from the settings `artifactStores` catalog by name
+      (`artifactStorePublishing { publishTo("<store>") }`); all four store types; no inline store.
+- [x] Missing and disabled stores fail clearly and list the available stores.
+- [x] Version-based release/snapshot routing; Provider versions are resolved before route selection and
+      never published as a literal provider string.
+- [x] Generic POM guard at the publication coordinates (HEAD/GET, `file` repositories on disk); missing
+      credentials fail before upload; `publish --dry-run` works without credentials.
+- [x] `checkArtifactStoreAccess` keeps the Reposilite `/api/auth/me` and `/api/maven/details` diagnostics and
+      adds a generic reachability check for the other store types.
+- [x] Optional target or `artifactStore.<name>.publish*` write-token overrides; the old `reposilite*` keys
+      and the `consume-support` bridge are gone.
+- [x] Configuration cache for non-publish tasks and catalog serialization; the publish path degrades only on
+      `PublishToMavenRepository` because of Gradle's explicit-credentials limitation.
+- [x] Isolated Projects: a multi-module consumer applies the plugin per module and publishes.
+- [x] TestKit on Gradle 8.14.7 and the wrapper; the Gradle version is a task input.
+- [x] Consumer verification from `mavenLocal()` against a file repository, without private infrastructure.
+
+## Deferred from 0.8.0
+
+- [ ] Inline store configuration (removed; the settings catalog is the single store model).
+- [ ] Per-target routing/private/guard/redeploy/refresh/includeGroups overrides (see `T-CRH9E6`).
