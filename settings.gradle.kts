@@ -68,3 +68,4 @@ rootProject.name = "artifact-stores-gradle-plugin"
 
 include(":artifact-store-support")
 include(":artifact-stores")
+include(":artifact-stores-publish")
