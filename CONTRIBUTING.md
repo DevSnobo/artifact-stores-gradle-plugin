@@ -35,8 +35,8 @@ is about to publish can set the repository variable `DOGFOOD_VERSION_OVERRIDE` t
 ## Public API
 
 [docs/stability.md](docs/stability.md) defines the public API, the version rules and how breaks
-reach the release notes. The public API is dumped under `api/` for the plugin and
-`artifact-store-support`, and checked by the `API compatibility` CI job. Binary compatibility
+reach the release notes. The public API is dumped under `artifact-stores/api/artifact-stores.api` for the
+plugin and `artifact-store-support/api/artifact-store-support.api`, and checked by the `API compatibility` CI job. Binary compatibility
 validation is not Isolated Projects compatible yet, so `apiCheck` is not part of `check`. After a
 public API change, regenerate the dumps and commit them:
 

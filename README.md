@@ -387,7 +387,7 @@ A clean clone needs only public repositories: the build has no private plugin de
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the
 `release/X.Y.Z` tag and publishes only when `reposiliteUrl` and the publish token are set.
 
-Dependency versions are locked in `gradle.lockfile` and `artifact-store-support/gradle.lockfile`, and
+Dependency versions are locked in `artifact-stores/gradle.lockfile` and `artifact-store-support/gradle.lockfile`, and
 their bytes are verified against `gradle/verification-metadata.xml`. After changing a dependency or a
 build plugin, refresh both controls and commit them with the change:
 

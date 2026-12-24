@@ -31,7 +31,7 @@ that introduce them.
 
 The Kotlin Binary Compatibility Validator (BCV) compares the compiled public binary API of
 `net.snobo:artifact-stores-gradle-plugin` and `net.snobo:artifact-store-support` with the dumps
-under `api/artifact-stores-gradle-plugin.api` and
+under `artifact-stores/api/artifact-stores.api` and
 `artifact-store-support/api/artifact-store-support.api`. An added, removed or changed public
 declaration fails `apiCheck` until the dump is regenerated and committed. A dump change in a pull
 request is the place where an intended API break is confirmed.
