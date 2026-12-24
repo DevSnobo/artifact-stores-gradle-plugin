@@ -18,13 +18,18 @@ private val testGradleVersion: String? = System.getenv("ARTIFACT_STORE_TEST_GRAD
 
 class ArtifactStorePublishPluginFunctionalTest {
     private lateinit var projectDir: File
-    private lateinit var testKitDir: File
     private lateinit var stub: ArtifactStoreStub
+
+    // One Gradle home per test worker JVM, so the whole class shares one warm TestKit daemon.
+    // The root is an absolute path from the build script; Gradle caches, not test state, live here.
+    private val testKitDir: File =
+        File(System.getProperty("artifactStores.testKitRoot")!!)
+            .resolve("worker-" + ProcessHandle.current().pid())
+            .apply { mkdirs() }
 
     @BeforeTest
     fun setUp() {
         projectDir = Files.createTempDirectory("artifact-store-publish-test").toFile()
-        testKitDir = Files.createTempDirectory("artifact-store-publish-testkit").toFile()
         stub = ArtifactStoreStub().start()
     }
 
@@ -32,7 +37,6 @@ class ArtifactStorePublishPluginFunctionalTest {
     fun tearDown() {
         stub.stop()
         projectDir.deleteRecursively()
-        testKitDir.deleteRecursively()
     }
 
     private fun write(

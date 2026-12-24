@@ -105,6 +105,20 @@ tasks.test {
         "artifactStoreTestGradleVersion",
         providers.environmentVariable("ARTIFACT_STORE_TEST_GRADLE_VERSION").orElse("wrapper"),
     )
+    // Reuse one TestKit Gradle home per test worker JVM. A fresh home per test cold-starts a Gradle
+    // daemon for every test; a shared home keeps one warm daemon. It is a cache, not a task input;
+    // the TestKit daemons stop when the test worker JVM exits.
+    val testKitRoot =
+        layout.buildDirectory
+            .dir("testkit-gradle-homes")
+            .get()
+            .asFile
+    systemProperty("artifactStores.testKitRoot", testKitRoot.absolutePath)
+    doFirst {
+        // Start each test task run from clean homes. Never delete per test: a live TestKit daemon
+        // still uses its home, and an orphaned daemon from a killed run may hold files on Windows.
+        testKitRoot.deleteRecursively()
+    }
 }
 
 tasks.jar {
