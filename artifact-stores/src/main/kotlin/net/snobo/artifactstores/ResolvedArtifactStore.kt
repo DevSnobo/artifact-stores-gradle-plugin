@@ -17,8 +17,10 @@ internal data class ResolvedArtifactStore(
     val name: String,
     val type: ArtifactStoreType,
     val repositoryName: String,
+    val baseUrl: URI,
     val releasesUrl: URI,
     val snapshotsUrl: URI,
+    val auth: AuthType,
     val credentials: StoreCredentials,
     val includeGroups: List<String>,
     val exclusive: Boolean,
@@ -87,11 +89,10 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
     val dependencies = forDependencies.get()
     val plugins = forPlugins.get()
     if (!dependencies && !plugins) {
-        logger.warn(
-            "Artifact store '$name' (${profile.type.id}) has both 'forDependencies' " +
-                "and 'forPlugins' set to false; no repository was added for it.",
+        logger.info(
+            "Artifact store '$name' (${profile.type.id}) has both 'forDependencies' and 'forPlugins' set to " +
+                "false; it is listed in the publishing catalog and registers no resolution repository.",
         )
-        return null
     }
     val groups = includeGroups.get().filter { it.isNotBlank() }
     val exclusive = exclusive.get()
@@ -106,6 +107,7 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
     val releases = releasesUrl.orNull ?: releaseFromBaseUrl(baseUrl, names, profile)
     val snapshots = snapshotsUrl.orNull ?: snapshotFromBaseUrl(baseUrl, releases)
     val allowInsecure = allowInsecure.get()
+    val authType = auth.get()
     requireSecureUrls(name, allowInsecure, releases, snapshots)
     warnWhenInsecure(logger, allowInsecure, releases, snapshots)
     val resolved =
@@ -113,9 +115,11 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
             name = name,
             type = profile.type,
             repositoryName = repositoryName.orNull?.takeIf { it.isNotBlank() } ?: name,
+            baseUrl = baseUrl ?: releases,
             releasesUrl = releases,
             snapshotsUrl = snapshots,
-            credentials = resolveCredentials(profile, names, logger),
+            auth = authType,
+            credentials = resolveCredentials(profile, names, authType, logger),
             includeGroups = groups,
             exclusive = exclusive,
             allowInsecure = allowInsecure,
@@ -207,9 +211,10 @@ private fun ArtifactStore.warnWhenInsecure(
 private fun ArtifactStore.resolveCredentials(
     profile: ArtifactStoreProfile,
     names: StoreFieldNames,
+    authType: AuthType,
     logger: Logger,
 ): StoreCredentials =
-    when (auth.get()) {
+    when (authType) {
         AuthType.NONE -> {
             StoreCredentials.None
         }
