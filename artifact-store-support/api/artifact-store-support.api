@@ -1,3 +1,54 @@
+public abstract class net/snobo/artifactstores/support/ArtifactStoreCatalog : org/gradle/api/services/BuildService {
+	public static final field Companion Lnet/snobo/artifactstores/support/ArtifactStoreCatalog$Companion;
+	public static final field SERVICE_NAME Ljava/lang/String;
+	public fun <init> ()V
+	public final fun find (Ljava/lang/String;)Lnet/snobo/artifactstores/support/ArtifactStoreDescriptor;
+	public final fun getStores ()Ljava/util/List;
+	public final fun require (Ljava/lang/String;)Lnet/snobo/artifactstores/support/ArtifactStoreDescriptor;
+}
+
+public final class net/snobo/artifactstores/support/ArtifactStoreCatalog$Companion {
+}
+
+public abstract interface class net/snobo/artifactstores/support/ArtifactStoreCatalog$Parameters : org/gradle/api/services/BuildServiceParameters {
+	public abstract fun getStores ()Lorg/gradle/api/provider/ListProperty;
+}
+
+public final class net/snobo/artifactstores/support/ArtifactStoreDescriptor : java/io/Serializable {
+	public fun <init> (Ljava/lang/String;Lnet/snobo/artifactstores/support/ArtifactStoreType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/snobo/artifactstores/support/AuthType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Z
+	public final fun component13 ()Ljava/util/List;
+	public final fun component2 ()Lnet/snobo/artifactstores/support/ArtifactStoreType;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Lnet/snobo/artifactstores/support/AuthType;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Lnet/snobo/artifactstores/support/ArtifactStoreType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/snobo/artifactstores/support/AuthType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;)Lnet/snobo/artifactstores/support/ArtifactStoreDescriptor;
+	public static synthetic fun copy$default (Lnet/snobo/artifactstores/support/ArtifactStoreDescriptor;Ljava/lang/String;Lnet/snobo/artifactstores/support/ArtifactStoreType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Lnet/snobo/artifactstores/support/AuthType;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ILjava/lang/Object;)Lnet/snobo/artifactstores/support/ArtifactStoreDescriptor;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowInsecure ()Z
+	public final fun getAuth ()Lnet/snobo/artifactstores/support/AuthType;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getHeaderName ()Ljava/lang/String;
+	public final fun getHeaderValue ()Ljava/lang/String;
+	public final fun getIncludeGroups ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getReleasesUrl ()Ljava/lang/String;
+	public final fun getRepositoryName ()Ljava/lang/String;
+	public final fun getSnapshotsUrl ()Ljava/lang/String;
+	public final fun getType ()Lnet/snobo/artifactstores/support/ArtifactStoreType;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
 public final class net/snobo/artifactstores/support/ArtifactStoreProfile {
 	public fun <init> (Lnet/snobo/artifactstores/support/ArtifactStoreType;Ljava/lang/String;Ljava/lang/String;Lnet/snobo/artifactstores/support/AuthType;Ljava/lang/String;Z)V
 	public final fun component1 ()Lnet/snobo/artifactstores/support/ArtifactStoreType;
