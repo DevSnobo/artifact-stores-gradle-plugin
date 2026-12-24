@@ -23,9 +23,11 @@ into the plugin jar and shared with other `net.snobo` plugins. They may change i
 without a compatibility promise. The support API dump is still committed to keep those changes
 visible in review.
 
-The settings store catalog descriptor and service used by the publish plugin, and the publish
-plugin's own API, are not part of this document yet. They join the checked API in the releases
-that introduce them.
+The publish plugin's own API is not part of this document yet; it joins the checked API in the
+release that introduces it. The settings publishing catalog (`ArtifactStoreDescriptor` and
+`ArtifactStoreCatalog`) is additive `artifact-store-support` API. It is listed in the support API
+dump as a change detector but is not public consumer API yet. The catalog snapshot carries store
+credentials; treat the configuration-cache directory as sensitive.
 
 ## Change detection
 
