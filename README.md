@@ -38,6 +38,15 @@ macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested
 Java 17; the build itself requires JDK 21. The current line follows the wrapper; the minimum line is
 the supported floor.
 
+### API stability
+
+The public API is the plugin id, the `artifactStores` extension, the `ArtifactStore` properties and the
+`AuthType` and `ArtifactStoreType` enum constants. CI checks it against committed binary API dumps.
+The plugin is pre-1.0: minor releases may break the public API, patch releases do not, and every break
+is named in the release notes. Deprecated API is marked with `@Deprecated` and, where practical, kept
+for at least one minor release. The `artifact-store-support` types are internal and may change without
+notice. See [docs/stability.md](docs/stability.md) for the full policy.
+
 ## Install
 
 ```kotlin
