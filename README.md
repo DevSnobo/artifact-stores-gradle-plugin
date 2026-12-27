@@ -56,15 +56,14 @@ the supported floor. Publishing with the configuration cache is a Gradle limitat
 ### API stability
 
 The settings plugin's public API is the plugin id, the `artifactStores` extension, the `ArtifactStore`
-properties and the `AuthType` and `ArtifactStoreType` enum constants. CI checks it against committed binary
-API dumps. The plugin is pre-1.0: minor releases may break the public API, patch releases do not, and every
-break is named in the release notes. Deprecated API is marked with `@Deprecated` and, where practical, kept
-for at least one minor release. The `artifact-store-support` types are internal and may change without
-notice.
-
-The publish plugin's API is not part of the checked API dumps or `docs/stability.md` yet; `T-JYVV43` adds
-it. Until then the publish plugin has no binary compatibility gate. See [docs/stability.md](docs/stability.md)
-for the full policy.
+properties and the `AuthType` and `ArtifactStoreType` enum constants. The publish plugin's public API from
+0.8.0 is the plugin id, the `artifactStorePublishing` extension with `publishTo`, the
+`ArtifactStorePublishTarget` properties and the task names `checkArtifactStoreAccess` and
+`checkArtifactStorePublishTarget`. CI checks both plugins against committed binary API dumps. Both are
+pre-1.0: minor releases may break the public API, patch releases do not, and every break is named in the
+release notes. Deprecated API is marked with `@Deprecated` and, where practical, kept for at least one minor
+release. No `@Incubating` markers are used. The `artifact-store-support` types are internal and may change
+without notice. See [docs/stability.md](docs/stability.md) for the full policy.
 
 ## Install
 

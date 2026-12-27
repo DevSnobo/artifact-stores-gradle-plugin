@@ -12,10 +12,6 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
       `guardRedeploy`, `refreshSnapshots`, an `includeGroups` override, and vendor-specific deep checks for
       Nexus and Artifactory.
 - [ ] **Token and transport hardening** (`T-FMEQ6B`). Scoped token provisioning and transport hardening.
-- [ ] **API freeze and binary compatibility** (`T-JYVV43`). Add BCV and an API dump for this plugin, add its
-      API to `docs/stability.md`, resolve the `@Incubating` marker question (the current policy says no
-      markers are used), update the compatibility matrix if needed, and re-run configuration-cache and
-      Isolated Projects checks.
 - [ ] **Apply the published plugin after 0.8.0** (`T-3CR9D7`). Replace the hand-written blocks with
       `artifactStorePublishing { publishTo(...) }` after 0.8.0 is public.
 - [ ] **Retire the old repository and migrate consumers** (`T-9SVGWQ`). Archive/delete
@@ -48,6 +44,10 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
 - [x] Configuration cache for non-publish tasks and catalog serialization; the publish path degrades only on
       `PublishToMavenRepository` because of Gradle's explicit-credentials limitation.
 - [x] Isolated Projects: a multi-module consumer applies the plugin per module and publishes.
+- [x] API freeze and binary compatibility (`T-JYVV43`): BCV is applied conditionally (Isolated Projects
+      disabled), `artifact-stores-publish/api/artifact-stores-publish.api` is committed, `apiCheck` covers all
+      three subprojects, and `docs/stability.md` lists the publish public API with the same pre-1.0 rules and
+      no `@Incubating` markers as the settings plugin.
 - [x] TestKit on Gradle 8.14.7 and the wrapper; the Gradle version is a task input.
 - [x] Consumer verification from `mavenLocal()` against a file repository, without private infrastructure.
 - [x] CI runs this module's TestKit suite on Gradle 8.14.7, the wrapper and Windows; `portal-validate`
