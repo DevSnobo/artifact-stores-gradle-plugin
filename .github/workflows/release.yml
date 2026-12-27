@@ -144,7 +144,7 @@ jobs:
           shopt -s nullglob
           # The test fixtures and the unshaded main jar are build outputs, not published artifacts.
           artifacts=()
-          for jar in build/libs/*"$version"*.jar artifact-store-support/build/libs/*"$version"*.jar; do
+          for jar in artifact-stores/build/libs/*"$version"*.jar artifact-store-support/build/libs/*"$version"*.jar; do
             case "$jar" in
               *-test-fixtures.jar|*-main.jar) continue ;;
             esac

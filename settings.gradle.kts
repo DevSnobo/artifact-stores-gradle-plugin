@@ -67,3 +67,4 @@ gradle.lifecycle.afterProject {
 rootProject.name = "artifact-stores-gradle-plugin"
 
 include(":artifact-store-support")
+include(":artifact-stores")

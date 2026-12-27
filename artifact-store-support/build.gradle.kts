@@ -8,6 +8,16 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint")
 }
 
+// BCV 0.18.2 applies itself through `allprojects`, which Isolated Projects rejects. Keep it off in the
+// normal build and run `apiCheck` in a dedicated job with `-Dorg.gradle.isolated-projects=false`.
+val isolatedProjects =
+    System.getProperty("org.gradle.isolated-projects")?.toBoolean()
+        ?: providers.gradleProperty("org.gradle.isolated-projects").orNull?.toBoolean()
+        ?: false
+if (!isolatedProjects) {
+    apply(plugin = "org.jetbrains.kotlinx.binary-compatibility-validator")
+}
+
 group = "net.snobo"
 
 // The release workflow passes the version from the release tag. Every other build is a local snapshot.
