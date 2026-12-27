@@ -106,7 +106,7 @@ internal fun ArtifactStore.resolve(logger: Logger): ResolvedArtifactStore? {
     val releases = releasesUrl.orNull ?: releaseFromBaseUrl(baseUrl, names, profile)
     val snapshots = snapshotsUrl.orNull ?: snapshotFromBaseUrl(baseUrl, releases)
     val allowInsecure = allowInsecure.get()
-    requireSecureUrls(allowInsecure, releases, snapshots)
+    requireSecureUrls(name, allowInsecure, releases, snapshots)
     warnWhenInsecure(logger, allowInsecure, releases, snapshots)
     val resolved =
         ResolvedArtifactStore(
@@ -160,22 +160,32 @@ private fun ArtifactStore.snapshotFromBaseUrl(
     return route?.let(baseUrl::withRoute) ?: baseUrl
 }
 
+/**
+ * Plain HTTP URLs outside the literal loopback address 127.0.0.1. Gradle treats 127.0.0.1 as secure, so
+ * these are the URLs that need an explicit `allowInsecure` opt-in.
+ */
+internal fun plainHttpUrlsOutsideLoopback(
+    releasesUrl: URI,
+    snapshotsUrl: URI,
+): List<URI> =
+    listOf(releasesUrl, snapshotsUrl)
+        .distinct()
+        .filter { it.isPlainHttp() && !it.isLoopback() }
+
 /** Fails before any repository is created, so the message names the store instead of Gradle's repository. */
-private fun ArtifactStore.requireSecureUrls(
+internal fun requireSecureUrls(
+    storeName: String,
     allowInsecure: Boolean,
     releasesUrl: URI,
     snapshotsUrl: URI,
 ) {
     if (allowInsecure) return
-    listOf(releasesUrl, snapshotsUrl)
-        .distinct()
-        .filter { it.isPlainHttp() }
-        .forEach { url ->
-            throw GradleException(
-                "Artifact store '$name' resolves to plain HTTP ($url) but 'allowInsecure' is false. Use an https " +
-                    "URL, or set 'allowInsecure = true' to register the store anyway.",
-            )
-        }
+    val url = plainHttpUrlsOutsideLoopback(releasesUrl, snapshotsUrl).firstOrNull() ?: return
+    throw GradleException(
+        "Artifact store '$storeName' resolves to plain HTTP ($url) but 'allowInsecure' is false. Use an https " +
+            "URL, or set 'allowInsecure = true' to register the store anyway. Plain HTTP is allowed by default " +
+            "only for the loopback address 127.0.0.1.",
+    )
 }
 
 private fun ArtifactStore.warnWhenInsecure(
@@ -185,12 +195,11 @@ private fun ArtifactStore.warnWhenInsecure(
     snapshotsUrl: URI,
 ) {
     if (!allowInsecure) return
-    val insecureUrls = listOf(releasesUrl, snapshotsUrl).filter { it.isPlainHttp() && !it.isLoopback() }.distinct()
-    insecureUrls.forEach { url ->
+    plainHttpUrlsOutsideLoopback(releasesUrl, snapshotsUrl).forEach { url ->
         logger.warn(
             "Artifact store '$name' is reached over plain HTTP ($url). Credentials travel unencrypted and the " +
-                "repository is registered with the insecure protocol opt-in. Prefer https for anything but a " +
-                "local store.",
+                "repository is registered with the insecure protocol opt-in. Prefer https for anything but the " +
+                "loopback address 127.0.0.1.",
         )
     }
 }

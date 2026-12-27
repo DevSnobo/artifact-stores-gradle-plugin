@@ -11,7 +11,10 @@ data class ArtifactStoreProfile(
     /** Route segment appended to the base URL for snapshots; null when the type has no fixed routes. */
     val snapshotsRoute: String?,
     val auth: AuthType,
-    /** Base URL used when neither the DSL, a Gradle property nor the environment provides one. */
+    /**
+     * Base URL used when neither the DSL, a Gradle property nor the environment provides one. Current
+     * presets have no default URL, so every store needs an explicit URL or full repository URLs.
+     */
     val defaultUrl: String?,
     /** Whether snapshots are served from the releases URL unless a snapshots URL is set. */
     val snapshotsShareReleases: Boolean,
@@ -25,7 +28,7 @@ object ArtifactStoreProfiles {
                 releasesRoute = "releases",
                 snapshotsRoute = "snapshots",
                 auth = AuthType.BASIC,
-                defaultUrl = "http://127.0.0.1:8080",
+                defaultUrl = null,
                 snapshotsShareReleases = false,
             ),
             ArtifactStoreProfile(

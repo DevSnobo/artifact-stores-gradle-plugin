@@ -23,8 +23,8 @@ When a store has separate releases and snapshots URLs, the releases repository i
 not query the wrong route for a version, and a snapshot request never hits the releases repository.
 
 Each store is created by a preset function: `reposilite`, `nexus`, `artifactory` or `generic`. The preset
-applies the default routes, authentication mode and base URL of that product. A configuration block overrides
-anything that differs.
+applies the default routes and authentication mode of that product. Every store needs an explicit base URL or
+full repository URLs; no preset has a default URL. A configuration block overrides anything that differs.
 
 ## Compatibility
 
@@ -58,21 +58,16 @@ plugins { id("net.snobo.artifact-stores") version "..." }
 
 artifactStores {
     reposilite("oss") {
+        url = uri("https://repo.example.com")
         includeGroups.add("com.example")
+        includeGroups.add("com.example.plugins")
     }
 }
 ```
 
-The preset points at `http://127.0.0.1:8080` by default and registers
-`http://127.0.0.1:8080/releases` and `http://127.0.0.1:8080/snapshots`. Set `url` for another instance:
-
-```kotlin
-reposilite("oss") {
-    url = uri("https://repo.example.com")
-    includeGroups.add("com.example")
-    includeGroups.add("com.example.plugins")
-}
-```
+The Reposilite preset has no default URL. Set `url` to the base URL of the instance; the preset then registers
+`<url>/releases` and `<url>/snapshots`. For a local instance, use `url = uri("http://127.0.0.1:8080")`: plain
+HTTP to `127.0.0.1` is allowed by default (see [Security notes](#security-notes)).
 
 Reposilite uses basic authentication with an access token name and secret. The preset routes are `releases`
 and `snapshots`. Set `releasesRepository` and `snapshotsRepository` to use other route segments; the plugin
@@ -221,7 +216,7 @@ Every preset function returns an `ArtifactStore` and accepts a configuration blo
 | Property | Type | Default | Description |
 | --- | --- | --- | --- |
 | `type` | `ArtifactStoreType` | set by the preset | Store kind: `REPOSILITE`, `NEXUS`, `ARTIFACTORY` or `GENERIC`. Normally not set by hand. |
-| `url` | `URI` | preset default URL, if any | Base URL of the store, without a route segment. Optional when full repository URLs are set. |
+| `url` | `URI` | unset | Base URL of the store, without a route segment. Required unless full repository URLs are set. No preset provides a default. |
 | `releasesUrl` | `URI` | unset | Full URL of the releases repository. Overrides `url` plus `releasesRepository`. |
 | `snapshotsUrl` | `URI` | unset; generic falls back to `releasesUrl` | Full URL of the snapshots repository. Overrides `url` plus `snapshotsRepository`. |
 | `releasesRepository` | `String` | preset route | Route segment appended to `url` for releases. Also settable as `artifactStore.<name>.releasesRepository` or `ARTIFACT_STORE_<NAME>_RELEASES_REPOSITORY`. |
@@ -233,13 +228,13 @@ Every preset function returns an `ArtifactStore` and accepts a configuration blo
 | `headerName` | `String` | `artifactStore.<name>.headerName` or `ARTIFACT_STORE_<NAME>_HEADER_NAME` | HTTP header name for header authentication. |
 | `headerValue` | `String` | `artifactStore.<name>.headerValue` or `ARTIFACT_STORE_<NAME>_HEADER_VALUE` | HTTP header value for header authentication. Never logged. |
 | `includeGroups` | `List<String>` | empty (no content filter) | Groups served by the store. Each entry also includes its subgroups. When the list is empty, the repository accepts any group. |
-| `allowInsecure` | `Boolean` | `true` | Opt in to plain HTTP. When `false`, a resolved plain HTTP URL fails the build. |
+| `allowInsecure` | `Boolean` | `false` | Opt in to plain HTTP. When `false`, a resolved plain HTTP URL fails the build unless its host is `127.0.0.1`. When `true`, the repository allows insecure protocols and non-loopback plain HTTP URLs log a warning. |
 | `forDependencies` | `Boolean` | `true` | Register the store in `dependencyResolutionManagement.repositories`. |
 | `forPlugins` | `Boolean` | `true` | Register the store in `pluginManagement.repositories`. |
 
-The preset functions also accept a name without a configuration block, for example `reposilite("oss")`. A
-store with both `forDependencies` and `forPlugins` set to `false` registers no repository, logs a warning, and
-skips URL and credential validation.
+The preset functions also accept a name without a configuration block, for example when the URL comes from a
+Gradle property or environment variable. A store with both `forDependencies` and `forPlugins` set to `false`
+registers no repository, logs a warning, and skips URL and credential validation.
 
 ### Created repository names
 
@@ -262,16 +257,16 @@ a different `repositoryName`.
 
 | Preset | Default base URL | Release route | Snapshot route | Default auth | `url` required | Snapshots share releases |
 | --- | --- | --- | --- | --- | --- | --- |
-| `reposilite("...")` | `http://127.0.0.1:8080` | `releases` | `snapshots` | `BASIC` | no | no |
+| `reposilite("...")` | none | `releases` | `snapshots` | `BASIC` | no, but `url` or both full URLs | no |
 | `nexus("...")` | none | `repository/maven-releases` | `repository/maven-snapshots` | `BASIC` | no, but `url` or both full URLs | no |
 | `artifactory("...")` | none | `artifactory/libs-release` | `artifactory/libs-snapshot` | `BASIC` | no, but `url` or both full URLs | no |
 | `generic("...")` | none | none; `url` is used as is | none; falls back to releases | `NONE` | no, but `url` or `releasesUrl` | yes |
 
 Pass the base URL of the server to `url`; the preset appends its own routes. The `releasesRepository` and
 `snapshotsRepository` values replace those preset routes. When you set `releasesUrl` and `snapshotsUrl`
-instead, the full URLs are used without a base URL, for every preset. A store with neither `url` nor
-`releasesUrl` fails with a message that names the store and the `url`, `releasesUrl` and `releasesRepository`
-sources it looked for.
+instead, the full URLs are used without a base URL, for every preset. No preset has a default base URL, so a
+build never silently points at `localhost`. A store with neither `url` nor `releasesUrl` fails with a message
+that names the store and the `url`, `releasesUrl` and `releasesRepository` sources it looked for.
 
 ## Credentials
 
@@ -309,7 +304,9 @@ Precedence, from highest to lowest:
 2. The Gradle property `artifactStore.<name>.<field>` (`-P`, `gradle.properties`, or another Gradle property
    source).
 3. The environment variable `ARTIFACT_STORE_<NAME>_<FIELD>`.
-4. The preset default (for example the Reposilite base URL).
+
+There is no preset default URL, so a store needs `url` or full repository URLs from the DSL, a Gradle property
+or an environment variable.
 
 Basic authentication counts as configured only when both `username` and `password` are present. One value
 without the other fails the build. With neither, the plugin logs a warning and registers the repository without
@@ -328,9 +325,16 @@ rules apply to `headerName` and `headerValue`.
 
 ## Security notes
 
-* `allowInsecure` defaults to `true`. The plugin warns about every plain HTTP URL except `127.0.0.1`. Set
-  `allowInsecure = false` to reject plain HTTP; the build then fails with the store name and the offending URL.
-* HTTP sends credentials unencrypted. Use HTTPS for anything except a local store.
+* `allowInsecure` defaults to `false`. A plain HTTP URL outside the literal loopback address `127.0.0.1`
+  fails the build with the store name and the offending URL; set `allowInsecure = true` to opt in. `127.0.0.1`
+  is allowed without the opt-in because Gradle treats it as a secure protocol. `localhost` and `[::1]` are
+  not exempt and need `allowInsecure = true`. With `allowInsecure = true`, non-loopback plain HTTP URLs log a
+  warning.
+* No preset has a default URL. `reposilite("...")` and the other presets require `url` or full repository
+  URLs, so a build does not silently contact `localhost`.
+* These defaults changed in 0.8.0: `allowInsecure` used to default to `true`, and `reposilite("...")` used to
+  default to `http://127.0.0.1:8080`.
+* HTTP sends credentials unencrypted. Use HTTPS for anything except a local store on `127.0.0.1`.
 * `includeGroups` limits which groups a store is asked for, and with them which requests carry its
   credentials. An empty list means no filter: the repository is used for every group that reaches it. Set it
   for stores that should only serve their own artifacts.

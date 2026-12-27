@@ -146,7 +146,7 @@ abstract class ArtifactStoresExtension
             store.includeGroups.convention(emptyList())
             store.exclusive.convention(false)
             store.enabled.convention(true)
-            store.allowInsecure.convention(true)
+            store.allowInsecure.convention(false)
             store.forDependencies.convention(true)
             store.forPlugins.convention(true)
         }

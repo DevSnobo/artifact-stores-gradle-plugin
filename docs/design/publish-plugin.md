@@ -58,9 +58,9 @@ Assumptions and constants:
 * The publish wrapper is Gradle 9.7.1; its TestKit matrix currently includes 8.14.3 and 9.7.1. The
   artifact-stores line requires Gradle 8.14.7 or newer.
 * The plugin targets Java 17 and is built with JDK 21.
-* `ArtifactStoreProfiles.of(ArtifactStoreType.REPOSILITE)` is the single source for the default URL
-  (`http://127.0.0.1:8080`) and the `releases` and `snapshots` routes. The publish plugin must not copy
-  these values.
+* `ArtifactStoreProfiles` is the single source for the `releases` and `snapshots` routes. Since 0.8.0
+  (`T-9HQHPJ`) every preset has `defaultUrl = null`, so the publish plugin must require an explicit URL and
+  must not copy a localhost default. See "0.8.0 secure-defaults handoff" below.
 * `artifact-store-support` 0.7.1 is the consumed artifact today; after the move it is the in-repo project.
 * Portal publishing stays gated by the repository variable `PORTAL_PUBLISH`, as the settings plugin's
   release workflow already does.
@@ -372,6 +372,25 @@ env names), `T-FMEQ6B` (scoped tokens/transport), `T-9SVGWQ` (consumer migration
 | 4 | Distribution | Both. Gradle Plugin Portal (primary, gated by `PORTAL_PUBLISH`) and Reposilite (snapshots, mirror, continuity). |
 | 5 | Self-dogfooding | 0.12.0 is published by the hand-written blocks. After 0.12.0 is public, apply the last published plugin to the artifact-stores build for the next release. The build resolves it from the Portal, so a clean clone needs no private infrastructure. |
 | 6 | Credentials and URLs | The settings store is the source (`artifactStore.<name>.*`). Optional `artifactStore.<name>.publishUsername`/`publishPassword` (and header equivalents) for a separate write token. Drop `reposilite*` and the bridge. No compatibility shim. |
+
+## 0.8.0 secure-defaults handoff
+
+`T-9HQHPJ` changed two defaults in this repository on branch `feat/0.8.0-secure-defaults`. The publish
+plugin must match them when `T-2W0CW6` moves it into `:artifact-stores-publish` or brings over the
+`consume-support` branch:
+
+* `allowInsecure` defaults to `false`. Registration fails when a resolved URL is plain HTTP, except for the
+  literal loopback address `127.0.0.1`, which Gradle treats as secure. `localhost` and `[::1]` need
+  `allowInsecure = true`. With `allowInsecure = true`, only non-loopback plain HTTP URLs warn.
+* `ArtifactStoreProfiles.of(ArtifactStoreType.REPOSILITE).defaultUrl` is now `null`; no preset has a
+  default URL. The `reposilite` preset requires `url` (or full `releasesUrl`/`snapshotsUrl` values), from the
+  DSL, `artifactStore.<name>.url` or `ARTIFACT_STORE_<NAME>_URL`. There is no `reposiliteLocal` preset; local
+  users set `url = uri("http://127.0.0.1:8080")` explicitly.
+* The publish plugin's pre-move `main` still defaults `allowInsecure` to `true` in `ArtifactStoreSpec`,
+  reads `profile.defaultUrl`, rejects loopback plain HTTP in `validateTransport` and
+  `CheckArtifactStoreAccessTask`, and sets `isAllowInsecureProtocol = allowInsecure || url.isLoopback()` in
+  `ArtifactStorePublishConfigurator`. Align all of these with the settings plugin defaults above and update
+  its README `allowInsecure` and preset rows.
 
 ## Next task order
 

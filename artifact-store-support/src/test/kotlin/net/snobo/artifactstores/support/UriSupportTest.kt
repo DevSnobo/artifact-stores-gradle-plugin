@@ -53,6 +53,7 @@ class UriSupportTest {
     fun `only literal loopback counts as secure for gradle`() {
         assertTrue(URI("http://127.0.0.1:8080").isLoopback())
         assertFalse(URI("http://localhost:8080").isLoopback())
+        assertFalse(URI("http://[::1]:8080").isLoopback())
         assertFalse(URI("https://repo.example.com").isLoopback())
     }
 

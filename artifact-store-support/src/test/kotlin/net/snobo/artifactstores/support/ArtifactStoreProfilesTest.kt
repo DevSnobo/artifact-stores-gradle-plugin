@@ -8,14 +8,21 @@ import kotlin.test.assertTrue
 
 class ArtifactStoreProfilesTest {
     @Test
-    fun `reposilite preset defines routes, auth, default url and separate snapshots`() {
+    fun `reposilite preset defines routes, auth, no default url and separate snapshots`() {
         val profile = ArtifactStoreProfiles.of(ArtifactStoreType.REPOSILITE)
 
         assertEquals("releases", profile.releasesRoute)
         assertEquals("snapshots", profile.snapshotsRoute)
         assertEquals(AuthType.BASIC, profile.auth)
-        assertEquals("http://127.0.0.1:8080", profile.defaultUrl)
+        assertNull(profile.defaultUrl)
         assertFalse(profile.snapshotsShareReleases)
+    }
+
+    @Test
+    fun `no preset supplies a default url`() {
+        ArtifactStoreType.entries.forEach { type ->
+            assertNull(ArtifactStoreProfiles.of(type).defaultUrl, "${type.id} must not have a default URL")
+        }
     }
 
     @Test

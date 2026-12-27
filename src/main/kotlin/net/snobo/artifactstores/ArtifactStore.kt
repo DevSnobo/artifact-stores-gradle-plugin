@@ -67,8 +67,10 @@ abstract class ArtifactStore
         abstract val enabled: Property<Boolean>
 
         /**
-         * Opt in to plain HTTP for the created repositories. The default is true. With false, registration
-         * fails when a resolved releases or snapshots URL is plain HTTP.
+         * Opt in to plain HTTP for the created repositories. The default is false. With false, registration
+         * fails when a resolved releases or snapshots URL is plain HTTP, except for the literal loopback
+         * address 127.0.0.1, which Gradle treats as secure. With true, the repository allows insecure
+         * protocols and non-loopback plain HTTP URLs log a warning.
          */
         abstract val allowInsecure: Property<Boolean>
 
