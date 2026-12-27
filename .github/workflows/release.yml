@@ -106,15 +106,25 @@ jobs:
           ORG_GRADLE_PROJECT_reposiliteToken: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
         run: ./gradlew publish --no-build-cache -Pversion=${{ steps.release.outputs.version }}
 
-      - name: Verify the support artifact resolves
+      - name: Verify the published artifacts resolve
         env:
           REPOSILITE_URL: ${{ secrets.REPOSILITE_URL }}
           REPOSILITE_PUBLISHER: release-publish
           REPOSILITE_TOKEN: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
         run: |
           version="${{ steps.release.outputs.version }}"
-          base="${REPOSILITE_URL%/}/releases/net/snobo/artifact-store-support/$version/artifact-store-support-$version"
-          for artifact in "$base.pom" "$base.jar"; do
+          release="${REPOSILITE_URL%/}/releases"
+          artifacts=(
+            "$release/net/snobo/artifact-store-support/$version/artifact-store-support-$version.pom"
+            "$release/net/snobo/artifact-store-support/$version/artifact-store-support-$version.jar"
+            "$release/net/snobo/artifact-stores-gradle-plugin/$version/artifact-stores-gradle-plugin-$version.pom"
+            "$release/net/snobo/artifact-stores-gradle-plugin/$version/artifact-stores-gradle-plugin-$version.jar"
+            "$release/net/snobo/artifact-stores-publish/$version/artifact-stores-publish-$version.pom"
+            "$release/net/snobo/artifact-stores-publish/$version/artifact-stores-publish-$version.jar"
+            "$release/net/snobo/artifact-stores/net.snobo.artifact-stores.gradle.plugin/$version/net.snobo.artifact-stores.gradle.plugin-$version.pom"
+            "$release/net/snobo/artifact-stores/publish/net.snobo.artifact-stores.publish.gradle.plugin/$version/net.snobo.artifact-stores.publish.gradle.plugin-$version.pom"
+          )
+          for artifact in "${artifacts[@]}"; do
             curl -fsS --retry 3 --retry-delay 2 -u "$REPOSILITE_PUBLISHER:$REPOSILITE_TOKEN" "$artifact" > /dev/null
             echo "Verified $artifact"
           done
@@ -144,7 +154,7 @@ jobs:
           shopt -s nullglob
           # The test fixtures and the unshaded main jar are build outputs, not published artifacts.
           artifacts=()
-          for jar in artifact-stores/build/libs/*"$version"*.jar artifact-store-support/build/libs/*"$version"*.jar; do
+          for jar in artifact-stores/build/libs/*"$version"*.jar artifact-stores-publish/build/libs/*"$version"*.jar artifact-store-support/build/libs/*"$version"*.jar; do
             case "$jar" in
               *-test-fixtures.jar|*-main.jar) continue ;;
             esac
