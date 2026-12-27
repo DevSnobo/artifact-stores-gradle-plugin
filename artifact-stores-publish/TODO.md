@@ -4,9 +4,6 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
 
 ## Next up
 
-- [ ] **Move the docs and add compatibility matrix columns** (`T-W8KEPY`). Integrate this README into the
-      root docs, add publish-plugin columns to the compatibility matrix, and add the workspace consumer
-      migration note.
 - [ ] **Signing and POM metadata for consumer publications** (`T-CBZ7WX`). Published POMs currently carry
       Gradle's defaults only. Fill `name`, `description`, `url`, licenses, developers and SCM from
       conventions, and sign only when a key is available.
@@ -15,12 +12,15 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
       `guardRedeploy`, `refreshSnapshots`, an `includeGroups` override, and vendor-specific deep checks for
       Nexus and Artifactory.
 - [ ] **Token and transport hardening** (`T-FMEQ6B`). Scoped token provisioning and transport hardening.
-- [ ] **API freeze and binary compatibility** (`T-JYVV43`). Add BCV and an API dump for this plugin, mark
-      experimental DSL with `@Incubating`, and re-run configuration-cache and Isolated Projects checks.
+- [ ] **API freeze and binary compatibility** (`T-JYVV43`). Add BCV and an API dump for this plugin, add its
+      API to `docs/stability.md`, resolve the `@Incubating` marker question (the current policy says no
+      markers are used), update the compatibility matrix if needed, and re-run configuration-cache and
+      Isolated Projects checks.
 - [ ] **Apply the published plugin after 0.8.0** (`T-3CR9D7`). Replace the hand-written blocks with
       `artifactStorePublishing { publishTo(...) }` after 0.8.0 is public.
 - [ ] **Retire the old repository and migrate consumers** (`T-9SVGWQ`). Archive/delete
-      `publish-gradle-plugin` and migrate workspace consumers to the new id.
+      `publish-gradle-plugin` after its README points to the new plugin and repository, and migrate
+      workspace consumers to the new id and DSL (the migration note is in the root README).
 
 ## Waiting on a decision
 
@@ -53,8 +53,15 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
 - [x] CI runs this module's TestKit suite on Gradle 8.14.7, the wrapper and Windows; `portal-validate`
       checks `publishPlugins --validate-only` for both plugin ids; release tags publish and verify the
       marker and implementation artifact in Reposilite and, when `PORTAL_PUBLISH` is `true`, the Portal.
+- [x] Docs for the new id and artifact: `artifact-stores-publish/README.md` plus the root README publishing
+      section (install, DSL, credential precedence, routing, guard, diagnostics, configuration cache,
+      Isolated Projects, deferred options), compatibility-matrix columns, workspace migration note, and the
+      old repository README pointer (`T-W8KEPY`).
 
 ## Deferred from 0.8.0
 
-- [ ] Inline store configuration (removed; the settings catalog is the single store model).
-- [ ] Per-target routing/private/guard/redeploy/refresh/includeGroups overrides (see `T-CRH9E6`).
+- [ ] Inline store configuration (not planned; the settings catalog is the single store model).
+- [ ] Per-target `routeByVersion`, `publishToPrivate`, `privateRepository`, `privateUrl`, `guardRedeploy`,
+      `refreshSnapshots` and `includeGroups` overrides (`T-CRH9E6`, `T-FMEQ6B`).
+- [ ] Per-publication routing between stores and vendor-specific deep guards for Nexus and Artifactory
+      (`T-CRH9E6`).
