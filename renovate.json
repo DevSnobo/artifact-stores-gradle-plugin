@@ -11,6 +11,26 @@
   "constraints": {
     "java": "21"
   },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track the minimum supported Gradle 8.14 patch line (artifactStores.minimumGradle and its copies).",
+      "managerFilePatterns": [
+        "/^gradle\\.properties$/",
+        "/^\\.github/workflows/ci\\.yml$/",
+        "/^README\\.md$/",
+        "/^CONTRIBUTING\\.md$/",
+        "/^artifact-stores-publish/README\\.md$/",
+        "/^artifact-stores-publish/TODO\\.md$/"
+      ],
+      "matchStrings": [
+        "(?<currentValue>8\\.14\\.\\d+)"
+      ],
+      "depNameTemplate": "gradle-minimum",
+      "datasourceTemplate": "gradle-version",
+      "versioningTemplate": "semver"
+    }
+  ],
   "packageRules": [
     {
       "matchManagers": [
@@ -31,6 +51,21 @@
         "patch",
         "minor"
       ],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchDatasources": [
+        "gradle-version"
+      ],
+      "matchPackageNames": [
+        "gradle-minimum"
+      ],
+      "allowedVersions": "/^8\\.14\\.\\d+$/",
+      "groupName": "Gradle minimum 8.14 line",
       "automerge": true,
       "automergeType": "pr"
     }
