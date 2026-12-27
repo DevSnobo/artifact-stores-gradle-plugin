@@ -7,7 +7,7 @@ Gradle plugin `net.snobo.artifact-stores.publish`: it publishes the Maven public
 * Plugin id: `net.snobo.artifact-stores.publish`
 * Implementation artifact: `net.snobo:artifact-stores-publish`
 * Applied per publishing module
-* Requires Gradle 8.14.7 or newer and Java 17 or newer
+* Requires Gradle 8.14.9 or newer and Java 17 or newer
 * Licensed under Apache-2.0 (see [LICENSE](../LICENSE) and [NOTICE](../NOTICE))
 
 This module moved from the old `publish-gradle-plugin` repository for 0.8.0. The
@@ -247,7 +247,7 @@ at `net.snobo:artifact-stores-publish`. The retired `publish-gradle-plugin` id a
 
 ```bash
 ./gradlew check
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.9 ./gradlew test
 ```
 
 The TestKit version is a task input, so changing `ARTIFACT_STORE_TEST_GRADLE_VERSION` reruns the suite. The
@@ -302,7 +302,7 @@ artifactStorePublishing {
 ### Release
 
 Versions come from release tags: the release workflow passes `-Pversion=X.Y.Z` from `release/X.Y.Z`; every
-other build reports `local-SNAPSHOT`. CI runs the publish TestKit suite on Gradle 8.14.7, the wrapper and
+other build reports `local-SNAPSHOT`. CI runs the publish TestKit suite on Gradle 8.14.9, the wrapper and
 Windows, validates `publishPlugins --validate-only` for both plugin ids, and on a release tag publishes and
 verifies this plugin's marker and implementation artifact in Reposilite (and the Portal when
 `PORTAL_PUBLISH` is `true`). The 0.8.0 release is published by the hand-written blocks; applying the

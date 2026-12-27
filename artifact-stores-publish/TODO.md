@@ -48,9 +48,9 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
       disabled), `artifact-stores-publish/api/artifact-stores-publish.api` is committed, `apiCheck` covers all
       three subprojects, and `docs/stability.md` lists the publish public API with the same pre-1.0 rules and
       no `@Incubating` markers as the settings plugin.
-- [x] TestKit on Gradle 8.14.7 and the wrapper; the Gradle version is a task input.
+- [x] TestKit on Gradle 8.14.9 and the wrapper; the Gradle version is a task input.
 - [x] Consumer verification from `mavenLocal()` against a file repository, without private infrastructure.
-- [x] CI runs this module's TestKit suite on Gradle 8.14.7, the wrapper and Windows; `portal-validate`
+- [x] CI runs this module's TestKit suite on Gradle 8.14.9, the wrapper and Windows; `portal-validate`
       checks `publishPlugins --validate-only` for both plugin ids; release tags publish and verify the
       marker and implementation artifact in Reposilite and, when `PORTAL_PUBLISH` is `true`, the Portal.
 - [x] Docs for the new id and artifact: `artifact-stores-publish/README.md` plus the root README publishing

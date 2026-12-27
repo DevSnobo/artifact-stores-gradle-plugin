@@ -100,7 +100,7 @@ jobs:
         include:
           # Minimum supported line, on the minimum JVM that runs Gradle. The wrapper
           # version is covered by the Verify and Windows jobs, which run check.
-          - gradle: "8.14.7"
+          - gradle: "8.14.9"
             java: "17"
     steps:
       - name: Checkout
