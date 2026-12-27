@@ -7,6 +7,9 @@ the build reproducible and every change reviewable.
 
 - Use the Gradle wrapper (`./gradlew`). The build requires JDK 21; the published plugin targets
   Java 17.
+- To publish a module to the configured stores with `net.snobo.artifact-stores.publish`, read
+  [Publishing to a store](README.md#publishing-to-a-store) and the
+  [publish plugin reference](artifact-stores-publish/README.md).
 - For a bug or a feature request, open an issue using the template.
 - Report security problems privately as described in [SECURITY.md](SECURITY.md), never in a public
   issue.
@@ -47,7 +50,8 @@ public API change, regenerate the dumps and commit them:
 ```
 
 The `artifact-store-support` dump is a change detector: those types are internal and may change, but
-the diff must still be a deliberate change.
+the diff must still be a deliberate change. The publish plugin's API is not in the checked dumps yet;
+`T-JYVV43` adds it to BCV and `docs/stability.md`.
 
 ## Change checklist
 
