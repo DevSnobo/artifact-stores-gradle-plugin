@@ -247,34 +247,72 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Compare the dogfood version with the Plugin Portal
+      - name: Compare the dogfood versions with the Plugin Portal
         env:
           DOGFOOD_VERSION_OVERRIDE: ${{ vars.DOGFOOD_VERSION_OVERRIDE }}
         run: |
           set -euo pipefail
-          declared=$(sed -n 's/.*id("net.snobo.artifact-stores") version "\([^"]*\)".*/\1/p' settings.gradle.kts)
-          if [ -z "$declared" ]; then
-            echo "::error::settings.gradle.kts does not declare the net.snobo.artifact-stores plugin version"
-            exit 1
+
+          declared_version() {
+            local plugin_id="$1"
+            find . -name '*.gradle.kts' -not -path './.git/*' -not -path '*/build/*' -print0 \
+              | xargs -0 sed -n "s/.*id(\"${plugin_id}\") version \"\([^\"]*\)\".*/\1/p" \
+              | sort -u || true
+          }
+
+          latest_stable() {
+            local metadata
+            metadata=$(curl -fsS --retry 3 "$1")
+            # Pre-releases are not dogfood candidates.
+            printf '%s\n' "$metadata" | grep -o '<version>[^<]*</version>' | sed 's:<[^>]*>::g' | grep -v -- '-' | tail -n 1 || true
+          }
+
+          check_plugin() {
+            local plugin_id="$1"
+            local metadata_url="$2"
+            local declared
+            declared=$(declared_version "$plugin_id")
+            if [ -z "$declared" ]; then
+              echo "::error::No Gradle script declares the $plugin_id plugin version"
+              return 1
+            fi
+            if [ "$(printf '%s\n' "$declared" | wc -l)" -ne 1 ]; then
+              echo "::error::The Gradle scripts declare conflicting $plugin_id versions: $declared"
+              return 1
+            fi
+            # Set DOGFOOD_VERSION_OVERRIDE to the version of a release PR that intentionally applies
+            # the version it is about to publish.
+            if [ -n "${DOGFOOD_VERSION_OVERRIDE:-}" ] && [ "$declared" = "$DOGFOOD_VERSION_OVERRIDE" ]; then
+              echo "$plugin_id $declared is allowed by DOGFOOD_VERSION_OVERRIDE."
+              return 0
+            fi
+            local stable
+            stable=$(latest_stable "$metadata_url")
+            if [ -z "$stable" ]; then
+              echo "::error::Could not read a stable $plugin_id version from the Plugin Portal metadata"
+              return 1
+            fi
+            if [ "$declared" != "$stable" ]; then
+              echo "::error::The build applies $plugin_id $declared but the latest stable Plugin Portal release is $stable. Bump the dogfood version."
+              return 1
+            fi
+            echo "Dogfood version $declared for $plugin_id is the latest stable Plugin Portal release."
+          }
+
+          check_plugin \
+            "net.snobo.artifact-stores" \
+            "https://plugins.gradle.org/m2/net/snobo/artifact-stores/net.snobo.artifact-stores.gradle.plugin/maven-metadata.xml"
+
+          # T-3CR9D7 applies the publish plugin to this build after 0.8.0. Until then there is no
+          # declared version to compare and the plugin may not exist on the Portal yet, so the
+          # comparison activates automatically once the build declares the plugin.
+          if [ -n "$(declared_version net.snobo.artifact-stores.publish)" ]; then
+            check_plugin \
+              "net.snobo.artifact-stores.publish" \
+              "https://plugins.gradle.org/m2/net/snobo/artifact-stores/publish/net.snobo.artifact-stores.publish.gradle.plugin/maven-metadata.xml"
+          else
+            echo "net.snobo.artifact-stores.publish is not applied yet (T-3CR9D7); skipping its dogfood comparison."
           fi
-          metadata=$(curl -fsS --retry 3 https://plugins.gradle.org/m2/net/snobo/artifact-stores/net.snobo.artifact-stores.gradle.plugin/maven-metadata.xml)
-          # Pre-releases are not dogfood candidates. Set the repository variable
-          # DOGFOOD_VERSION_OVERRIDE to the version of a release PR that intentionally applies
-          # the version it is about to publish.
-          stable=$(printf '%s\n' "$metadata" | grep -o '<version>[^<]*</version>' | sed 's:<[^>]*>::g' | grep -v -- '-' | tail -n 1)
-          if [ -z "$stable" ]; then
-            echo "::error::Could not read a stable version from the Plugin Portal metadata"
-            exit 1
-          fi
-          if [ -n "$DOGFOOD_VERSION_OVERRIDE" ] && [ "$declared" = "$DOGFOOD_VERSION_OVERRIDE" ]; then
-            echo "The build applies $declared, allowed by DOGFOOD_VERSION_OVERRIDE."
-            exit 0
-          fi
-          if [ "$declared" != "$stable" ]; then
-            echo "::error::The build applies net.snobo.artifact-stores $declared but the latest stable Plugin Portal release is $stable. Bump the dogfood version."
-            exit 1
-          fi
-          echo "Dogfood version $declared is the latest stable Plugin Portal release."
 
   api-validation:
     name: API compatibility
