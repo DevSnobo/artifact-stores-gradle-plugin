@@ -48,8 +48,9 @@ review.
 
 The settings publishing catalog (`ArtifactStoreDescriptor` and `ArtifactStoreCatalog`) is internal
 `artifact-store-support` API read by the publish plugin. It is listed in the support API dump as a
-change detector but is not consumer API. The catalog snapshot carries store credentials; treat the
-configuration-cache directory as sensitive.
+change detector but is not consumer API. Both plugins are released together from the same tag, so
+the catalog contract only needs to match the sibling plugin in that release. The catalog snapshot
+carries store credentials; treat the configuration-cache directory as sensitive.
 
 ## Change detection
 
