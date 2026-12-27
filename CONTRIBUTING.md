@@ -34,13 +34,18 @@ is about to publish can set the repository variable `DOGFOOD_VERSION_OVERRIDE` t
 
 ## Public API
 
-The public API is dumped under `api/` and checked by the `API compatibility` CI job. Binary
-compatibility validation is not Isolated Projects compatible yet, so `apiCheck` is not part of
-`check`. After a public API change, regenerate the dumps and commit them:
+[docs/stability.md](docs/stability.md) defines the public API, the version rules and how breaks
+reach the release notes. The public API is dumped under `api/` for the plugin and
+`artifact-store-support`, and checked by the `API compatibility` CI job. Binary compatibility
+validation is not Isolated Projects compatible yet, so `apiCheck` is not part of `check`. After a
+public API change, regenerate the dumps and commit them:
 
 ```bash
 ./gradlew apiDump -Dorg.gradle.isolated-projects=false
 ```
+
+The `artifact-store-support` dump is a change detector: those types are internal and may change, but
+the diff must still be a deliberate change.
 
 ## Change checklist
 
@@ -48,6 +53,8 @@ compatibility validation is not Isolated Projects compatible yet, so `apiCheck` 
   `fix: ...`.
 - Add or update tests for behavior changes.
 - Run `./gradlew check` before pushing.
+- If you change the public API, commit the regenerated API dump. If the change breaks the public API,
+  state the break in the pull request so it reaches the release notes.
 - If you change a dependency or a build plugin, refresh the lock state and verification metadata,
   and commit both with the change. Run both commands:
   `./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256`
