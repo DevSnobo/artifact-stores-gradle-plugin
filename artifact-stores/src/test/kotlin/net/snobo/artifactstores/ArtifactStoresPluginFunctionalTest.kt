@@ -204,7 +204,7 @@ class ArtifactStoresPluginFunctionalTest {
                     val registration =
                         project.gradle.sharedServices.registrations
                             .findByName(ArtifactStoreCatalog.SERVICE_NAME)
-                            as BuildServiceRegistration<ArtifactStoreCatalog, *>?
+                            as BuildServiceRegistration<ArtifactStoreCatalog, ArtifactStoreCatalog.Parameters>?
                     val catalog = registration?.service?.orNull
                     if (catalog == null) {
                         println("CATALOG_MISSING")
@@ -226,7 +226,7 @@ class ArtifactStoresPluginFunctionalTest {
                             ).joinToString("|"),
                         )
                     }
-                    val missingStoreName = $missing
+                    val missingStoreName: String? = $missing
                     if (missingStoreName != null) {
                         try {
                             catalog.require(missingStoreName)
