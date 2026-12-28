@@ -6,10 +6,17 @@ A Gradle settings plugin that registers Maven artifact stores as dependency and 
 One block in `settings.gradle.kts` configures Reposilite, Nexus, Artifactory or any generic Maven repository,
 including its URLs, credentials and repository routes.
 
-* Plugin id: `net.snobo.artifact-stores`
-* Applied in `settings.gradle.kts`
+The repository also contains the companion project plugin `net.snobo.artifact-stores.publish`
+(`net.snobo:artifact-stores-publish`). It publishes a module's Maven publications to the stores declared in
+`settings.gradle.kts`; see [Publishing to a store](#publishing-to-a-store).
+
+* Settings plugin id: `net.snobo.artifact-stores` (implementation artifact
+  `net.snobo:artifact-stores-gradle-plugin`), applied in `settings.gradle.kts`
+* Publishing plugin id: `net.snobo.artifact-stores.publish` (implementation artifact
+  `net.snobo:artifact-stores-publish`), applied per publishing module
 * Requires Gradle 8.14.7 or newer and Java 17 or newer
-* Compatible with the configuration cache and Isolated Projects
+* Settings plugin: compatible with the configuration cache and Isolated Projects
+* Publishing plugin: compatible with Isolated Projects; non-publish tasks use the configuration cache
 * Licensed under Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE))
 
 ## What it does
@@ -28,24 +35,36 @@ full repository URLs; no preset has a default URL. A configuration block overrid
 
 ## Compatibility
 
-| Plugin | Gradle | JDK | OS | Configuration cache | Isolated Projects |
-|---|---|---|---|---|---|
-| 0.7.x | 8.14.7 (minimum) | 17 | Linux | yes | yes |
-| 0.7.x | current wrapper | 21 | Linux | yes | yes |
-| 0.7.x | current wrapper | 21 | Windows | yes | yes |
+The current wrapper is Gradle 9.9.4. CI runs the full `check` of all three subprojects on Linux/JDK 21
+(wrapper) and Windows/JDK 21 (wrapper), and the TestKit suites on Gradle 8.14.7/JDK 17 on Linux. The publish
+TestKit suite, the configuration-cache fixtures and the Isolated Projects fixtures run in the same jobs.
 
-macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugin targets
+| Plugin | Version | Gradle | JDK | OS | Configuration cache | Isolated Projects |
+|---|---|---|---|---|---|---|
+| `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | 8.14.7 (minimum) | 17 | Linux | yes | yes |
+| `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | current wrapper (9.9.4) | 21 | Linux | yes | yes |
+| `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | current wrapper (9.9.4) | 21 | Windows | yes | yes |
+| `net.snobo.artifact-stores.publish` | 0.8.0 | 8.14.7 (minimum) | 17 | Linux | no for the publish path; non-publish tasks reuse the cache | yes |
+| `net.snobo.artifact-stores.publish` | 0.8.0 | current wrapper (9.9.4) | 21 | Linux | no for the publish path; non-publish tasks reuse the cache | yes |
+| `net.snobo.artifact-stores.publish` | 0.8.0 | current wrapper (9.9.4) | 21 | Windows | no for the publish path; non-publish tasks reuse the cache | yes |
+
+macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugins target
 Java 17; the build itself requires JDK 21. The current line follows the wrapper; the minimum line is
-the supported floor.
+the supported floor. Publishing with the configuration cache is a Gradle limitation; see
+[Configuration cache](#configuration-cache).
 
 ### API stability
 
-The public API is the plugin id, the `artifactStores` extension, the `ArtifactStore` properties and the
-`AuthType` and `ArtifactStoreType` enum constants. CI checks it against committed binary API dumps.
-The plugin is pre-1.0: minor releases may break the public API, patch releases do not, and every break
-is named in the release notes. Deprecated API is marked with `@Deprecated` and, where practical, kept
+The settings plugin's public API is the plugin id, the `artifactStores` extension, the `ArtifactStore`
+properties and the `AuthType` and `ArtifactStoreType` enum constants. CI checks it against committed binary
+API dumps. The plugin is pre-1.0: minor releases may break the public API, patch releases do not, and every
+break is named in the release notes. Deprecated API is marked with `@Deprecated` and, where practical, kept
 for at least one minor release. The `artifact-store-support` types are internal and may change without
-notice. See [docs/stability.md](docs/stability.md) for the full policy.
+notice.
+
+The publish plugin's API is not part of the checked API dumps or `docs/stability.md` yet; `T-JYVV43` adds
+it. Until then the publish plugin has no binary compatibility gate. See [docs/stability.md](docs/stability.md)
+for the full policy.
 
 ## Install
 
@@ -373,6 +392,227 @@ and adds them to both the settings dependency repositories and the plugin-manage
 before Gradle configures any project, so project dependencies and project plugins both resolve through the
 stores. It also means the `artifactStores` block belongs in `settings.gradle.kts`.
 
+## Publishing to a store
+
+The project plugin `net.snobo.artifact-stores.publish` publishes the Maven publications of a module to the
+stores declared once in `settings.gradle.kts`. It requires Gradle 8.14.7 or newer and Java 17 or newer.
+The detailed reference is [artifact-stores-publish/README.md](artifact-stores-publish/README.md); the design
+record is [docs/design/publish-plugin.md](docs/design/publish-plugin.md).
+
+### Install and first publish
+
+Declare the store once in `settings.gradle.kts`, then apply the publishing plugin to each publishing module:
+
+```kotlin
+// settings.gradle.kts
+plugins {
+    id("net.snobo.artifact-stores") version "0.8.0"
+}
+
+artifactStores {
+    reposilite("oss") {
+        url = uri("https://repo.example.com")
+        includeGroups.add("com.example")
+        // A publish-only store sets both flags to false:
+        // forDependencies = false
+        // forPlugins = false
+    }
+}
+```
+
+```kotlin
+// build.gradle.kts of each publishing module
+plugins {
+    `java-library`
+    id("net.snobo.artifact-stores.publish") version "0.8.0"
+}
+
+group = "com.example"
+version = "1.2.3"
+
+artifactStorePublishing {
+    publishTo("oss")
+}
+```
+
+Then run `./gradlew publish`. The plugin applies `maven-publish` to the module itself and registers one
+publishing repository per enabled target. If the settings store has both `forDependencies` and `forPlugins`
+set to `false`, it registers no resolution repository but remains available in the publishing catalog.
+
+Credentials come from the settings store unless you add the write-token overrides shown below. A missing or
+disabled store fails with a message that lists the available stores. A project without the settings plugin
+fails with a message asking for `net.snobo.artifact-stores`. The publisher has no inline store declaration
+and no second preset table; Reposilite, Nexus, Artifactory and generic stores all come from the settings
+catalog.
+
+### Publish target DSL
+
+`artifactStorePublishing { publishTo("<store>") { ... } }` creates a target that references a settings store
+by name. One or more targets are allowed; every enabled target receives every Maven publication of the
+project. A blank or duplicate target name fails configuration. Enabled targets must have distinct
+`repositoryName` values; a duplicate fails configuration with the conflicting store names.
+
+| Property | Type | Default | Meaning |
+|---|---|---|---|
+| `username` | `String` | write-token override, else settings store username | Basic auth user name override. |
+| `password` | `String` | write-token override, else settings store password | Basic auth password override. Never printed. |
+| `headerName` | `String` | write-token override, else settings store header name | Header auth header-name override. |
+| `headerValue` | `String` | write-token override, else settings store header value | Header auth header-value override. Never printed. |
+| `repositoryName` | `String` | settings store `repositoryName` | Publishing repository name. Publish task names follow it, for example `publishAllPublicationsToOssRepository`. |
+| `enabled` | `Boolean` | `true` | Set to `false` to skip the target without deleting its declaration. A disabled target registers no publishing repository and no publish task. |
+
+The settings store's `auth` mode (`BASIC`, `HEADER` or `NONE`) decides how credentials are sent; the target
+overrides only replace values for that mode. Store type, URLs, routes, repository name default,
+`allowInsecure` and `includeGroups` are not configured in the publish block; they come from the settings
+store through the catalog.
+
+### Credentials and precedence
+
+Store credential fields use the settings plugin's vocabulary:
+
+```text
+Gradle property:      artifactStore.<name>.<field>
+Environment variable: ARTIFACT_STORE_<NAME>_<FIELD>
+```
+
+Write-token overrides use the publish keys:
+
+```text
+Gradle property:      artifactStore.<name>.publishUsername  (also publishPassword, publishHeaderName, publishHeaderValue)
+Environment variable: ARTIFACT_STORE_<NAME>_PUBLISH_USERNAME  (and the matching suffix)
+```
+
+Environment names are normalized: the store name and field are upper-cased and every character outside
+`A-Z` and `0-9` becomes `_`, so the store `internal-snapshots` uses
+`ARTIFACT_STORE_INTERNAL_SNAPSHOTS_PUBLISH_USERNAME`.
+
+For each credential field, precedence from highest to lowest is:
+
+1. The value assigned in the target DSL block (`username = "..."`, `password = "..."`).
+2. The Gradle property `artifactStore.<name>.publishUsername` (or `publishPassword`, `publishHeaderName`,
+   `publishHeaderValue`).
+3. The environment variable `ARTIFACT_STORE_<NAME>_PUBLISH_USERNAME` (or the matching suffix).
+4. The settings store credential, itself resolved from the store DSL, `artifactStore.<name>.username` /
+   `.password` (or `.headerName` / `.headerValue`), or the matching environment variable.
+
+```properties
+# ~/.gradle/gradle.properties, or a file that is not committed
+artifactStore.oss.url=https://repo.example.com
+artifactStore.oss.username=read-token
+artifactStore.oss.password=read-secret
+artifactStore.oss.publishUsername=ci-write
+artifactStore.oss.publishPassword=write-secret
+```
+
+The old `reposiliteUrl`, `reposilitePublisher`, `reposiliteToken`, `reposiliteUsername` and `REPOSILITE_*`
+keys are removed; the publish plugin never reads them. There is no compatibility shim.
+
+### Release and snapshot routing
+
+Version-based routing is always on in 0.8.0. A project version ending in `-SNAPSHOT` selects the settings
+store's snapshots URL; every other version selects its releases URL. A `Provider` version is resolved before
+route selection. A provider without a value fails with a clear message, and a literal provider description
+is never published. An unset project version (`unspecified`) logs a warning and targets the releases URL.
+When the store's releases and snapshots URLs are identical, as for a generic store with a single URL, both
+version kinds use that URL.
+
+### Tasks and diagnostics
+
+```bash
+./gradlew checkArtifactStoreAccess          # reachability and diagnostics
+./gradlew checkArtifactStorePublishTarget   # credentials and target coordinates
+```
+
+`checkArtifactStorePublishTarget` runs automatically before every publish task that targets a repository
+created by this plugin:
+
+* Missing credentials fail before anything is uploaded and name the exact property and environment keys to
+  set.
+* For each Maven publication coordinate it probes the POM URL with HEAD (GET as a fallback) at the store's
+  target URL. A `file` repository is checked on disk.
+* An existing release fails before upload. Bump the version, or enable `Redeployment` for the repository in
+  the Reposilite dashboard. An existing snapshot only warns, because a new snapshot build is uploaded.
+* If the probe cannot be completed (401/403, network error or unknown status), the check warns instead of
+  failing and asks for read access.
+* Only publications that target an enabled store are guarded. A user-defined repository in the same project
+  is not blocked.
+
+`guardRedeploy` is not available in 0.8.0; the guard is always on. The 0.8.0 failure message still suggests
+`guardRedeploy = false`, which is deferred to `T-CRH9E6`; do not set that option in 0.8.0.
+
+`checkArtifactStoreAccess` reports every enabled target store and fails when a store is unreachable,
+rejects credentials, is missing a Reposilite repository, or uses plain HTTP with `allowInsecure = false`.
+Warnings cover missing credentials, missing write routes, a MANAGER token, repositories that need read
+access for the check, and checks that could not be completed. Reposilite stores get the deep diagnostics:
+`GET /api/auth/me` prints the token name, its permissions and its routes, and
+`GET /api/maven/details/<route>` confirms the repositories exist. Nexus, Artifactory and generic stores get a
+generic reachability check of the URLs the project publishes to. A missing `file` repository directory is
+reported as created on first publish. Secrets (passwords and header values) are never printed.
+
+### Configuration cache
+
+Non-publish tasks store and reuse the configuration cache. This includes `help`,
+`checkArtifactStoreAccess` and `checkArtifactStorePublishTarget`. The settings `ArtifactStoreCatalog` build
+service serializes into the cache, and the catalog snapshot carries the settings store's resolved
+credentials. Treat the configuration-cache directory as sensitive and prefer Gradle properties or CI
+secrets. A separate write token supplied through the publish overrides stays out of the catalog snapshot,
+but the configuration-cache directory remains sensitive either way.
+
+A publish with explicit credentials is a Gradle limitation: `PublishToMavenRepository` is not compatible
+with the configuration cache when explicit credentials are configured. Gradle reports `Explicit credentials
+are unsupported with the Configuration Cache` and disables or discards the cache entry for the publish task;
+the upload still runs. This is not a plugin error. The plugin does not claim `configurationCache = true` in
+its plugin metadata; it claims `isolatedProjects = true` only. Expect non-publish builds to store and reuse
+the cache, a `publish` run to degrade on the publish task and still upload, and release uploads not to be
+configuration-cache reusable on this Gradle line.
+
+### Isolated Projects
+
+Supported application mode: apply `net.snobo.artifact-stores.publish` to each publishing module, directly
+or from a convention plugin. In that mode the plugin configures and publishes under `--isolated-projects`
+and claims `isolatedProjects = true`. Every read and write is in the applied project; stores are read from
+the settings `ArtifactStoreCatalog` build service, not from the settings extension or another project. The
+CI TestKit suite covers a multi-module consumer that applies the plugin per module and publishes.
+
+Limits:
+
+* Per-module application only. There is no root application mode and no `configureSubprojects`, and the
+  plugin never uses `Gradle.beforeProject`, `allprojects`, subproject `afterEvaluate` or `projectsEvaluated`.
+* The settings plugin `net.snobo.artifact-stores` must be applied in `settings.gradle.kts` to register the
+  catalog.
+* Per-publication routing between stores is not part of 0.8.0.
+
+### Deferred to later releases
+
+These options are not available in 0.8.0; do not use them as 0.8.0 options:
+
+* Per-target `routeByVersion`, `publishToPrivate`, `privateRepository`, `privateUrl`, `guardRedeploy`,
+  `refreshSnapshots` and an `includeGroups` override (`T-CRH9E6`, `T-FMEQ6B`). Version-based routing and the
+  redeploy guard are always on; `includeGroups` comes from the settings store.
+* Per-publication routing between stores, and vendor-specific deep guards for Nexus and Artifactory beyond
+  the generic POM check (`T-CRH9E6`).
+* Inline store configuration in the publish block; the settings catalog is the single store model.
+
+### Migration from `net.snobo.publish`
+
+Workspace consumers of the old `publish-gradle-plugin` repository move to the new plugin id and artifact.
+The old repository is archived and will be deleted; it receives no new releases, and its README only points
+here. The old 0.1.x line ends at 0.1.4; the plugin is released from `artifact-stores-gradle-plugin` starting
+with 0.8.0. There is no compatibility shim and no deprecated `net.snobo.publish` alias.
+
+| Old form (`net.snobo.publish`) | New form (`net.snobo.artifact-stores.publish`) |
+|---|---|
+| Plugin id `net.snobo.publish` | Plugin id `net.snobo.artifact-stores.publish` |
+| Artifact `net.snobo:publish-gradle-plugin` | Artifact `net.snobo:artifact-stores-publish` |
+| Inline `artifactStorePublishing { reposilite("oss") { url = ...; username = ...; password = ... } }` | Store declared once in `settings.gradle.kts` with `artifactStores { ... }`; module uses `publishTo("oss")` |
+| `reposiliteUrl` / `REPOSILITE_URL` and the other `reposilite*` keys | `artifactStore.<name>.url`, `.username`, `.password` and the matching environment variables |
+| `artifactStore.oss.publishUsername` / `publishPassword` | Kept; use them or the target DSL for a separate write token. Header equivalents are `publishHeaderName` / `publishHeaderValue` |
+| Per-target `routeByVersion`, `publishToPrivate`, `privateRepository`, `privateUrl`, `guardRedeploy`, `refreshSnapshots`, `includeGroups` override | Not available in 0.8.0; see [Deferred to later releases](#deferred-to-later-releases). Routing and the redeploy guard are always on; `includeGroups` moves to the settings store |
+
+The consumer rollout is tracked in `T-9SVGWQ`. The compatibility policy is in
+[docs/stability.md](docs/stability.md); the remaining publish plugin follow-ups are in
+[artifact-stores-publish/TODO.md](artifact-stores-publish/TODO.md).
+
 ## Releasing
 
 Release tags use the form `release/X.Y.Z`. The release workflow requires the tag to be an ancestor of
@@ -382,6 +622,10 @@ implementation artifacts (`net.snobo.artifact-stores` and `net.snobo.artifact-st
 Gradle Plugin Portal when `PORTAL_PUBLISH` is `true`. It verifies the published artifacts resolve and
 attests the jars when the repository is public. It then creates a GitHub Release for the tag with
 generated notes and uploads the published jars built for that version.
+
+The 0.8.0 release is produced by the hand-written publishing blocks in each subproject; applying the
+published `net.snobo.artifact-stores.publish` to this repository is tracked in `T-3CR9D7`. CI validates both
+plugin ids with `publishPlugins --validate-only`.
 
 To require signed tags, commit the maintainer's public key under `.github/keys/*.asc` and set the
 repository variable `REQUIRE_SIGNED_TAGS` to `true`. The release job then fails on an unsigned tag
@@ -396,9 +640,11 @@ before it publishes anything.
 ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
 ```
 
-`check` runs the functional tests through Gradle TestKit. The Gradle version of the outer build is used unless
-`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suite on the minimum supported Gradle
-and on the wrapper version. The functional tests start an in-process HTTP stub, so no artifact server is needed.
+`check` runs the functional tests of all three subprojects through Gradle TestKit, including
+`:artifact-stores-publish`. The Gradle version of the outer build is used unless
+`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suites on Gradle 8.14.7/JDK 17 on
+Linux and on the wrapper/JDK 21 on Linux and Windows. The functional tests start an in-process HTTP stub, so no
+artifact server is needed.
 
 A clean clone needs only public repositories: the build has no private plugin dependency. Every build that is
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the
@@ -419,8 +665,9 @@ metadata only, with Isolated Projects disabled, so it also covers the Binary Com
 runtime classpath. The verification file covers the buildscript and plugin classpaths plus every
 resolvable project configuration, including the TestKit fixtures, ktlint, and the BCV runtime classpath.
 
-The published plugin jar is self-contained: the `artifact-store-support` classes are shaded into it, and the
-POM does not declare that support project as a dependency.
+The published plugin jars (`net.snobo:artifact-stores-gradle-plugin` and `net.snobo:artifact-stores-publish`)
+are self-contained: the `artifact-store-support` classes are shaded into them, and their POMs do not declare
+that support project as a dependency.
 
 ## License
 
