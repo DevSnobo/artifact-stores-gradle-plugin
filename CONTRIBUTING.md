@@ -40,18 +40,19 @@ intentionally applies the version it is about to publish can set the repository 
 ## Public API
 
 [docs/stability.md](docs/stability.md) defines the public API, the version rules and how breaks
-reach the release notes. The public API is dumped under `artifact-stores/api/artifact-stores.api` for the
-plugin and `artifact-store-support/api/artifact-store-support.api`, and checked by the `API compatibility` CI job. Binary compatibility
-validation is not Isolated Projects compatible yet, so `apiCheck` is not part of `check`. After a
-public API change, regenerate the dumps and commit them:
+reach the release notes. The API is dumped under `artifact-stores/api/artifact-stores.api` for the
+settings plugin, `artifact-stores-publish/api/artifact-stores-publish.api` for the publish plugin and
+`artifact-store-support/api/artifact-store-support.api`, and all three are checked by the
+`API compatibility` CI job. Binary compatibility validation is not Isolated Projects compatible yet,
+so `apiCheck` is not part of `check`. After a public API change, regenerate the dumps and commit them:
 
 ```bash
 ./gradlew apiDump -Dorg.gradle.isolated-projects=false
 ```
 
 The `artifact-store-support` dump is a change detector: those types are internal and may change, but
-the diff must still be a deliberate change. The publish plugin's API is not in the checked dumps yet;
-`T-JYVV43` adds it to BCV and `docs/stability.md`.
+the diff must still be a deliberate change. The settings and publish plugin dumps enforce their public
+API. No `@Incubating` markers are used in either plugin.
 
 ## Change checklist
 

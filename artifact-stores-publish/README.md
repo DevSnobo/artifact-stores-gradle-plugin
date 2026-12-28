@@ -12,7 +12,8 @@ Gradle plugin `net.snobo.artifact-stores.publish`: it publishes the Maven public
 
 This module moved from the old `publish-gradle-plugin` repository for 0.8.0. The
 [root README](../README.md#publishing-to-a-store) carries the install summary, the
-[compatibility matrix](../README.md#compatibility) and the consumer migration table; this file is the
+[compatibility matrix](../README.md#compatibility) and the consumer migration table, and
+[docs/stability.md](../docs/stability.md) defines its public API and stability policy. This file is the
 detailed reference.
 
 ## Application model

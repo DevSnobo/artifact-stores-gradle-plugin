@@ -1,0 +1,82 @@
+public final class net/snobo/artifactstores/publish/ArtifactStorePublishPlugin : org/gradle/api/Plugin {
+	public fun <init> ()V
+	public synthetic fun apply (Ljava/lang/Object;)V
+	public fun apply (Lorg/gradle/api/Project;)V
+}
+
+public abstract class net/snobo/artifactstores/publish/ArtifactStorePublishTarget {
+	public fun <init> (Ljava/lang/String;Lorg/gradle/api/provider/ProviderFactory;)V
+	public abstract fun getEnabled ()Lorg/gradle/api/provider/Property;
+	public abstract fun getHeaderName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getHeaderValue ()Lorg/gradle/api/provider/Property;
+	public final fun getName ()Ljava/lang/String;
+	public abstract fun getPassword ()Lorg/gradle/api/provider/Property;
+	public abstract fun getRepositoryName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getUsername ()Lorg/gradle/api/provider/Property;
+}
+
+public abstract class net/snobo/artifactstores/publish/ArtifactStorePublishingExtension {
+	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
+	public final fun getTargets ()Lorg/gradle/api/NamedDomainObjectContainer;
+	public final fun publishTo (Ljava/lang/String;)Lnet/snobo/artifactstores/publish/ArtifactStorePublishTarget;
+	public final fun publishTo (Ljava/lang/String;Lorg/gradle/api/Action;)Lnet/snobo/artifactstores/publish/ArtifactStorePublishTarget;
+}
+
+public abstract class net/snobo/artifactstores/publish/CheckArtifactStoreAccessTask : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun check ()V
+	public abstract fun getProjectGroup ()Lorg/gradle/api/provider/Property;
+	public abstract fun getProjectPath ()Lorg/gradle/api/provider/Property;
+	public abstract fun getStores ()Lorg/gradle/api/provider/ListProperty;
+}
+
+public abstract class net/snobo/artifactstores/publish/CheckArtifactStorePublishTargetTask : org/gradle/api/DefaultTask {
+	public fun <init> ()V
+	public final fun check ()V
+	public abstract fun getCoordinates ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getProjectPath ()Lorg/gradle/api/provider/Property;
+	public abstract fun getStores ()Lorg/gradle/api/provider/ListProperty;
+}
+
+public final class net/snobo/artifactstores/publish/StoreTarget : java/io/Serializable {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Z)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component10 ()Ljava/lang/String;
+	public final fun component11 ()Ljava/lang/String;
+	public final fun component12 ()Ljava/lang/String;
+	public final fun component13 ()Ljava/lang/String;
+	public final fun component14 ()Z
+	public final fun component15 ()Ljava/util/List;
+	public final fun component16 ()Z
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ljava/lang/String;
+	public final fun component4 ()Ljava/lang/String;
+	public final fun component5 ()Ljava/lang/String;
+	public final fun component6 ()Ljava/lang/String;
+	public final fun component7 ()Ljava/lang/String;
+	public final fun component8 ()Ljava/lang/String;
+	public final fun component9 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;Z)Lnet/snobo/artifactstores/publish/StoreTarget;
+	public static synthetic fun copy$default (Lnet/snobo/artifactstores/publish/StoreTarget;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;ZLjava/util/List;ZILjava/lang/Object;)Lnet/snobo/artifactstores/publish/StoreTarget;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAllowInsecure ()Z
+	public final fun getAuth ()Ljava/lang/String;
+	public final fun getBaseUrl ()Ljava/lang/String;
+	public final fun getHeaderName ()Ljava/lang/String;
+	public final fun getHeaderValue ()Ljava/lang/String;
+	public final fun getIncludeGroups ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public final fun getPassword ()Ljava/lang/String;
+	public final fun getReleasesUrl ()Ljava/lang/String;
+	public final fun getRepositoryName ()Ljava/lang/String;
+	public final fun getSnapshot ()Z
+	public final fun getSnapshotsUrl ()Ljava/lang/String;
+	public final fun getTargetRepository ()Ljava/lang/String;
+	public final fun getTargetUrl ()Ljava/lang/String;
+	public final fun getType ()Ljava/lang/String;
+	public final fun getUsername ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isReposilite ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
