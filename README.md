@@ -170,8 +170,8 @@ the dependency-confusion risk this mode closes.
 
 ### Disabling stores
 
-Set `enabled = false` to keep a store entry in the configuration without registering or validating it.
-This is useful when a store only exists in some environments.
+Set `enabled = false` to keep a store entry in the configuration without registering, validating or listing it
+in the publishing catalog. This is useful when a store only exists in some environments.
 
 ### Diagnostics
 
@@ -242,8 +242,22 @@ Every preset function returns an `ArtifactStore` and accepts a configuration blo
 | `forPlugins` | `Boolean` | `true` | Register the store in `pluginManagement.repositories`. |
 
 The preset functions also accept a name without a configuration block, for example when the URL comes from a
-Gradle property or environment variable. A store with both `forDependencies` and `forPlugins` set to `false`
-registers no repository, logs a warning, and skips URL and credential validation.
+Gradle property or environment variable. A store with both `forDependencies` and `forPlugins` set to `false` is
+publish-only: it registers no resolution repository, is still validated, and is listed in the publishing
+catalog.
+
+### Publishing catalog
+
+The plugin registers a read-only `ArtifactStoreCatalog` build service at `settingsEvaluated`. The catalog holds
+one serializable `ArtifactStoreDescriptor` for every enabled resolved store, including publish-only stores,
+with its name, type, repository name, base and route URLs, auth mode, credentials, `allowInsecure` and
+`includeGroups`. Project plugins such as `net.snobo.artifact-stores.publish` read the catalog from
+`gradle.sharedServices` and look up stores by name without reading settings extensions or other projects.
+Disabled stores are absent from the catalog.
+
+The catalog snapshot carries store credentials, and the configuration cache stores it. Treat the
+configuration-cache directory as sensitive and prefer Gradle properties or CI secrets. A separate write token
+can be kept out of the catalog with the publish plugin's credential overrides.
 
 ### Created repository names
 

@@ -38,6 +38,7 @@ class ArtifactStoresPlugin : Plugin<Settings> {
     ) {
         val stores = extension.configuredStores.mapNotNull { it.resolve(LOGGER) }
         requireUniqueRepositoryNames(stores)
+        settings.registerArtifactStoreCatalog(stores)
         extension.repositoriesMode.orNull?.let { mode ->
             settings.dependencyResolutionManagement.repositoriesMode.set(mode)
         }

@@ -184,6 +184,64 @@ class ArtifactStoresPluginFunctionalTest {
         stub = ReposiliteStub(artifactRoutes = artifactRoutes).start()
     }
 
+    /**
+     * Writes a project build script that defines a small project plugin reading the settings artifact store
+     * catalog from `gradle.sharedServices` and printing the descriptors it sees.
+     */
+    private fun catalogProbeBuild(missingStore: String? = null) {
+        val missing = if (missingStore == null) "null" else "\"$missingStore\""
+        write(
+            "build.gradle.kts",
+            """
+            import net.snobo.artifactstores.support.ArtifactStoreCatalog
+            import org.gradle.api.Plugin
+            import org.gradle.api.Project
+            import org.gradle.api.services.BuildServiceRegistration
+
+            class CatalogProbePlugin : Plugin<Project> {
+                override fun apply(project: Project) {
+                    @Suppress("UNCHECKED_CAST")
+                    val registration =
+                        project.gradle.sharedServices.registrations
+                            .findByName(ArtifactStoreCatalog.SERVICE_NAME)
+                            as BuildServiceRegistration<ArtifactStoreCatalog, ArtifactStoreCatalog.Parameters>?
+                    val catalog = registration?.service?.orNull
+                    if (catalog == null) {
+                        println("CATALOG_MISSING")
+                        return
+                    }
+                    println("CATALOG=" + catalog.stores.map { it.name }.sorted().joinToString(","))
+                    catalog.stores.sortedBy { it.name }.forEach { store ->
+                        println(
+                            "STORE=" + listOf(
+                                store.name,
+                                store.type.name,
+                                store.repositoryName,
+                                store.baseUrl,
+                                store.releasesUrl,
+                                store.snapshotsUrl,
+                                store.auth.name,
+                                store.allowInsecure.toString(),
+                                store.includeGroups.toString(),
+                            ).joinToString("|"),
+                        )
+                    }
+                    val missingStoreName: String? = $missing
+                    if (missingStoreName != null) {
+                        try {
+                            catalog.require(missingStoreName)
+                        } catch (failure: Exception) {
+                            println("REQUIRE_ERROR=" + failure.message)
+                        }
+                    }
+                }
+            }
+
+            project.pluginManager.apply(CatalogProbePlugin::class.java)
+            """,
+        )
+    }
+
     /** Settings script fragment that prints the names of the settings dependency repositories. */
     private fun printRepositoryNames(): String =
         """
@@ -500,16 +558,12 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
-    fun `warns about plain HTTP outside loopback with allowInsecure true and about stores that register nowhere`() {
+    fun `warns about plain HTTP outside loopback with allowInsecure true`() {
         settings(
             """
             reposilite("plain") {
                 url = uri("http://localhost:8080")
                 allowInsecure = true
-            }
-            reposilite("unused") {
-                forDependencies = false
-                forPlugins = false
             }
             """,
         )
@@ -518,7 +572,6 @@ class ArtifactStoresPluginFunctionalTest {
         val result = runner("help").build()
 
         assertTrue(result.output.contains("plain HTTP (http://localhost:8080/releases)"), result.output)
-        assertTrue(result.output.contains("has both 'forDependencies' and 'forPlugins' set to false"), result.output)
         assertTrue(result.output.contains("no credentials"), result.output)
     }
 
@@ -940,27 +993,130 @@ class ArtifactStoresPluginFunctionalTest {
     }
 
     @Test
-    fun `a fully disabled store is not resolved or validated`() {
+    fun `a publish-only store is resolved and listed in the catalog without a repository`() {
+        credentials()
         settings(
             """
-            nexus("off") {
+            reposilite("pub") {
+                url = uri("${stub.baseUrl}")
                 forDependencies = false
                 forPlugins = false
             }
             """,
             extra = printRepositoryNames(),
         )
-        write("build.gradle.kts", "plugins { `java-library` }")
+        catalogProbeBuild()
 
         val result = runner("help").build()
 
+        assertTrue(result.output.contains("DEPENDENCY_REPOS=[]"), result.output)
+        assertTrue(result.output.contains("CATALOG=pub"), result.output)
         assertTrue(
-            result.output.contains("has both 'forDependencies' and 'forPlugins' set to false"),
+            result.output.contains(
+                "STORE=pub|REPOSILITE|pub|${stub.baseUrl}|${stub.baseUrl}/releases|" +
+                    "${stub.baseUrl}/snapshots|BASIC|false|[]",
+            ),
             result.output,
         )
-        assertTrue(result.output.contains("DEPENDENCY_REPOS=[]"), result.output)
-        assertTrue(!result.output.contains("no credentials"), result.output)
         assertTrue(!result.output.contains("has no releases repository"), result.output)
+    }
+
+    @Test
+    fun `a settings store is visible to a project plugin through the catalog`() {
+        credentials()
+        settings(
+            """
+            reposilite("oss") {
+                url = uri("${stub.baseUrl}")
+                includeGroups.add("net.snobo.probe")
+                repositoryName = "custom"
+            }
+            """,
+        )
+        catalogProbeBuild(missingStore = "missing")
+
+        val result = runner("help").build()
+
+        assertTrue(result.output.contains("CATALOG=oss"), result.output)
+        assertTrue(
+            result.output.contains(
+                "STORE=oss|REPOSILITE|custom|${stub.baseUrl}|${stub.baseUrl}/releases|" +
+                    "${stub.baseUrl}/snapshots|BASIC|false|[net.snobo.probe]",
+            ),
+            result.output,
+        )
+        assertTrue(result.output.contains("REQUIRE_ERROR=Artifact store 'missing' is not available"), result.output)
+        assertTrue(result.output.contains("Available stores: oss"), result.output)
+        assertTrue(!result.output.contains("stub-secret"), result.output)
+    }
+
+    @Test
+    fun `a disabled store is not listed in the catalog and lookup fails clearly`() {
+        settings(
+            """
+            reposilite("off") {
+                url = uri("${stub.baseUrl}")
+                enabled = false
+            }
+            generic("central") {
+                releasesUrl = uri("${stub.baseUrl}/releases")
+            }
+            """,
+            extra = printRepositoryNames(),
+        )
+        catalogProbeBuild(missingStore = "off")
+
+        val result = runner("help").build()
+
+        assertTrue(result.output.contains("CATALOG=central"), result.output)
+        assertTrue(!result.output.contains("CATALOG=central,off"), result.output)
+        assertTrue(result.output.contains("REQUIRE_ERROR=Artifact store 'off' is not available"), result.output)
+        assertTrue(result.output.contains("Available stores: central"), result.output)
+    }
+
+    @Test
+    fun `a non-publish build reads the catalog and reuses the configuration cache`() {
+        credentials()
+        settings(
+            """
+            reposilite("oss") {
+                url = uri("${stub.baseUrl}")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+        )
+        catalogProbeBuild()
+
+        val first = runner("help", "--configuration-cache").build()
+        assertTrue(first.output.contains("Configuration cache entry stored"), first.output)
+
+        val second = runner("help", "--configuration-cache").build()
+        assertTrue(
+            second.output.contains("Configuration cache entry reused") ||
+                second.output.contains("Reusing configuration cache"),
+            second.output,
+        )
+    }
+
+    @Test
+    fun `the catalog works with isolated projects`() {
+        credentials()
+        settings(
+            """
+            reposilite("oss") {
+                url = uri("${stub.baseUrl}")
+                includeGroups.add("net.snobo.probe")
+            }
+            """,
+            extra = "include(\":sub\")",
+        )
+        catalogProbeBuild()
+        write("sub/build.gradle.kts", "plugins { `java-library` }")
+
+        val result = runner("help", *isolatedProjects().toTypedArray()).build()
+
+        assertIsolatedProjectsEnabled(result.output)
+        assertTrue(result.output.contains("CATALOG=oss"), result.output)
     }
 
     @Test
