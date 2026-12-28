@@ -7,9 +7,6 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
 - [ ] **Move the docs and add compatibility matrix columns** (`T-W8KEPY`). Integrate this README into the
       root docs, add publish-plugin columns to the compatibility matrix, and add the workspace consumer
       migration note.
-- [ ] **CI and release integration** (`T-TW9MA7`). Add the publish TestKit suite to the Gradle 8.14.7/wrapper
-      and Windows jobs, add `publishPlugins --validate-only` for the new id, publish marker and
-      implementation from release tags, and include the new jars in the release assets glob.
 - [ ] **Signing and POM metadata for consumer publications** (`T-CBZ7WX`). Published POMs currently carry
       Gradle's defaults only. Fill `name`, `description`, `url`, licenses, developers and SCM from
       conventions, and sign only when a key is available.
@@ -53,6 +50,9 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
 - [x] Isolated Projects: a multi-module consumer applies the plugin per module and publishes.
 - [x] TestKit on Gradle 8.14.7 and the wrapper; the Gradle version is a task input.
 - [x] Consumer verification from `mavenLocal()` against a file repository, without private infrastructure.
+- [x] CI runs this module's TestKit suite on Gradle 8.14.7, the wrapper and Windows; `portal-validate`
+      checks `publishPlugins --validate-only` for both plugin ids; release tags publish and verify the
+      marker and implementation artifact in Reposilite and, when `PORTAL_PUBLISH` is `true`, the Portal.
 
 ## Deferred from 0.8.0
 

@@ -376,9 +376,12 @@ stores. It also means the `artifactStores` block belongs in `settings.gradle.kts
 ## Releasing
 
 Release tags use the form `release/X.Y.Z`. The release workflow requires the tag to be an ancestor of
-`origin/main`, derives the version from the tag, publishes to Reposilite when `reposiliteUrl` and the
-publish token are set, and attests the jars when the repository is public. It then creates a GitHub
-Release for the tag with generated notes and uploads the jars built for that version.
+`origin/main`, derives the version from the tag, publishes the support library and both plugins to
+Reposilite when `reposiliteUrl` and the publish token are set, and publishes both plugin markers and
+implementation artifacts (`net.snobo.artifact-stores` and `net.snobo.artifact-stores.publish`) to the
+Gradle Plugin Portal when `PORTAL_PUBLISH` is `true`. It verifies the published artifacts resolve and
+attests the jars when the repository is public. It then creates a GitHub Release for the tag with
+generated notes and uploads the published jars built for that version.
 
 To require signed tags, commit the maintainer's public key under `.github/keys/*.asc` and set the
 repository variable `REQUIRE_SIGNED_TAGS` to `true`. The release job then fails on an unsigned tag
@@ -401,9 +404,10 @@ A clean clone needs only public repositories: the build has no private plugin de
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the
 `release/X.Y.Z` tag and publishes only when `reposiliteUrl` and the publish token are set.
 
-Dependency versions are locked in `artifact-stores/gradle.lockfile` and `artifact-store-support/gradle.lockfile`, and
-their bytes are verified against `gradle/verification-metadata.xml`. After changing a dependency or a
-build plugin, refresh both controls and commit them with the change:
+Dependency versions are locked in `artifact-store-support/gradle.lockfile`,
+`artifact-stores/gradle.lockfile` and `artifact-stores-publish/gradle.lockfile`, and their bytes are
+verified against `gradle/verification-metadata.xml`. CI checks that every lockfile is current. After
+changing a dependency or a build plugin, refresh both controls and commit them with the change:
 
 ```bash
 ./gradlew resolveAndLockAll --write-locks --write-verification-metadata sha256

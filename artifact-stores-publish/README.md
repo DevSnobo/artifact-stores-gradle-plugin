@@ -238,5 +238,8 @@ artifactStorePublishing {
 ### Release
 
 Versions come from release tags: the release workflow passes `-Pversion=X.Y.Z` from `release/X.Y.Z`; every
-other build reports `local-SNAPSHOT`. The 0.8.0 release is published by the hand-written blocks. Applying
-the published plugin to this repository is tracked separately (`T-TW9MA7`, `T-3CR9D7`).
+other build reports `local-SNAPSHOT`. CI runs the publish TestKit suite on Gradle 8.14.7, the wrapper and
+Windows, validates `publishPlugins --validate-only` for both plugin ids, and on a release tag publishes and
+verifies this plugin's marker and implementation artifact in Reposilite (and the Portal when
+`PORTAL_PUBLISH` is `true`). The 0.8.0 release is published by the hand-written blocks; applying the
+published plugin to this repository is tracked in `T-3CR9D7`.
