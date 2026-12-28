@@ -14,7 +14,7 @@ The repository also contains the companion project plugin `net.snobo.artifact-st
   `net.snobo:artifact-stores-gradle-plugin`), applied in `settings.gradle.kts`
 * Publishing plugin id: `net.snobo.artifact-stores.publish` (implementation artifact
   `net.snobo:artifact-stores-publish`), applied per publishing module
-* Requires Gradle 8.14.7 or newer and Java 17 or newer
+* Requires Gradle 8.14.9 or newer and Java 17 or newer
 * Settings plugin: compatible with the configuration cache and Isolated Projects
 * Publishing plugin: compatible with Isolated Projects; non-publish tasks use the configuration cache
 * Licensed under Apache-2.0 (see [LICENSE](LICENSE) and [NOTICE](NOTICE))
@@ -36,19 +36,19 @@ full repository URLs; no preset has a default URL. A configuration block overrid
 ## Compatibility
 
 The current wrapper is Gradle 9.9.4. CI runs the full `check` of all three subprojects on Linux/JDK 21
-(wrapper) and Windows/JDK 21 (wrapper), and the TestKit suites on Gradle 8.14.7/JDK 17 on Linux. The publish
+(wrapper) and Windows/JDK 21 (wrapper), and the TestKit suites on Gradle 8.14.9/JDK 17 on Linux. The publish
 TestKit suite, the configuration-cache fixtures and the Isolated Projects fixtures run in the same jobs.
 
 | Plugin | Version | Gradle | JDK | OS | Configuration cache | Isolated Projects |
 |---|---|---|---|---|---|---|
-| `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | 8.14.7 (minimum) | 17 | Linux | yes | yes |
+| `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | 8.14.9 (minimum) | 17 | Linux | yes | yes |
 | `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | current wrapper (9.9.4) | 21 | Linux | yes | yes |
 | `net.snobo.artifact-stores` | 0.7.x, 0.8.0 | current wrapper (9.9.4) | 21 | Windows | yes | yes |
-| `net.snobo.artifact-stores.publish` | 0.8.0 | 8.14.7 (minimum) | 17 | Linux | no for the publish path; non-publish tasks reuse the cache | yes |
+| `net.snobo.artifact-stores.publish` | 0.8.0 | 8.14.9 (minimum) | 17 | Linux | no for the publish path; non-publish tasks reuse the cache | yes |
 | `net.snobo.artifact-stores.publish` | 0.8.0 | current wrapper (9.9.4) | 21 | Linux | no for the publish path; non-publish tasks reuse the cache | yes |
 | `net.snobo.artifact-stores.publish` | 0.8.0 | current wrapper (9.9.4) | 21 | Windows | no for the publish path; non-publish tasks reuse the cache | yes |
 
-macOS, Gradle 8.14.7 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugins target
+macOS, Gradle 8.14.9 on JDK 21, and the current wrapper on JDK 17 are not tested. The plugins target
 Java 17; the build itself requires JDK 21. The current line follows the wrapper; the minimum line is
 the supported floor. Publishing with the configuration cache is a Gradle limitation; see
 [Configuration cache](#configuration-cache).
@@ -394,7 +394,7 @@ stores. It also means the `artifactStores` block belongs in `settings.gradle.kts
 ## Publishing to a store
 
 The project plugin `net.snobo.artifact-stores.publish` publishes the Maven publications of a module to the
-stores declared once in `settings.gradle.kts`. It requires Gradle 8.14.7 or newer and Java 17 or newer.
+stores declared once in `settings.gradle.kts`. It requires Gradle 8.14.9 or newer and Java 17 or newer.
 The detailed reference is [artifact-stores-publish/README.md](artifact-stores-publish/README.md); the design
 record is [docs/design/publish-plugin.md](docs/design/publish-plugin.md).
 
@@ -636,12 +636,12 @@ before it publishes anything.
 ./gradlew build                              # compile, ktlint, plugin validation and the TestKit suite
 ./gradlew check                              # the verification tasks alone
 ./gradlew publishToMavenLocal                # publish the plugin to the local Maven repository
-ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.7 ./gradlew test   # minimum supported Gradle
+ARTIFACT_STORE_TEST_GRADLE_VERSION=8.14.9 ./gradlew test   # minimum supported Gradle
 ```
 
 `check` runs the functional tests of all three subprojects through Gradle TestKit, including
 `:artifact-stores-publish`. The Gradle version of the outer build is used unless
-`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suites on Gradle 8.14.7/JDK 17 on
+`ARTIFACT_STORE_TEST_GRADLE_VERSION` names another release. CI runs the suites on Gradle 8.14.9/JDK 17 on
 Linux and on the wrapper/JDK 21 on Linux and Windows. The functional tests start an in-process HTTP stub, so no
 artifact server is needed.
 
