@@ -9,12 +9,23 @@ pluginManagement {
 // Dogfooding: apply the last published plugin from the Gradle Plugin Portal and configure the
 // repository it registers. Bump the version with each release; CI checks that it is the latest.
 plugins {
-    id("net.snobo.artifact-stores") version "0.7.1"
+    id("net.snobo.artifact-stores") version "0.8.0"
 }
+
+// The publishing store for this repository's own releases. The release workflow supplies its URL and
+// credentials; a clean clone leaves it disabled so the build needs no private infrastructure.
+val privateStoreConfigured =
+    providers.gradleProperty("artifactStore.private.url").isPresent ||
+        providers.environmentVariable("ARTIFACT_STORE_PRIVATE_URL").isPresent
 
 artifactStores {
     generic("central") {
         releasesUrl = uri("https://repo1.maven.org/maven2")
+    }
+    reposilite("private") {
+        enabled = privateStoreConfigured
+        forDependencies = false
+        forPlugins = false
     }
 }
 

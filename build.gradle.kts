@@ -7,6 +7,8 @@ plugins {
     id("org.jlleitschuh.gradle.ktlint") version "15.0.1" apply false
     id("com.gradleup.shadow") version "9.6.1" apply false
     id("com.gradle.plugin-publish") version "2.2.1" apply false
+    // The repository's publishing subprojects apply the last published publish plugin.
+    id("net.snobo.artifact-stores.publish") version "0.8.0" apply false
     // Applied conditionally by the subprojects: BCV 0.18.2 is not Isolated Projects compatible.
     id("org.jetbrains.kotlinx.binary-compatibility-validator") version "0.18.2" apply false
 }

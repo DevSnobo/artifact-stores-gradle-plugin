@@ -30,12 +30,12 @@ HTTP stub, so no artifact server or credentials are needed. See the
 
 ## Dogfooded plugin version
 
-The build applies the last published `net.snobo.artifact-stores` in `settings.gradle.kts`. Bump that
-version after every release. CI compares it with the latest stable version on the Gradle Plugin Portal
-and fails when the build is behind. CI also checks `net.snobo.artifact-stores.publish` once `T-3CR9D7`
-applies it to this build; until then the check skips it with a notice. A release pull request that
-intentionally applies the version it is about to publish can set the repository variable
-`DOGFOOD_VERSION_OVERRIDE` to that version.
+The build applies the last published `net.snobo.artifact-stores` in `settings.gradle.kts` and the
+last published `net.snobo.artifact-stores.publish` to its three publishing subprojects. Bump both
+versions after every release. CI compares both with the latest stable versions on the Gradle Plugin
+Portal and fails when the build is behind. A release pull request that intentionally applies the
+version it is about to publish can set the repository variable `DOGFOOD_VERSION_OVERRIDE` to that
+version.
 
 ## Public API
 

@@ -303,16 +303,9 @@ jobs:
             "net.snobo.artifact-stores" \
             "https://plugins.gradle.org/m2/net/snobo/artifact-stores/net.snobo.artifact-stores.gradle.plugin/maven-metadata.xml"
 
-          # T-3CR9D7 applies the publish plugin to this build after 0.8.0. Until then there is no
-          # declared version to compare and the plugin may not exist on the Portal yet, so the
-          # comparison activates automatically once the build declares the plugin.
-          if [ -n "$(declared_version net.snobo.artifact-stores.publish)" ]; then
-            check_plugin \
-              "net.snobo.artifact-stores.publish" \
-              "https://plugins.gradle.org/m2/net/snobo/artifact-stores/publish/net.snobo.artifact-stores.publish.gradle.plugin/maven-metadata.xml"
-          else
-            echo "net.snobo.artifact-stores.publish is not applied yet (T-3CR9D7); skipping its dogfood comparison."
-          fi
+          check_plugin \
+            "net.snobo.artifact-stores.publish" \
+            "https://plugins.gradle.org/m2/net/snobo/artifact-stores/publish/net.snobo.artifact-stores.publish.gradle.plugin/maven-metadata.xml"
 
   api-validation:
     name: API compatibility

@@ -12,8 +12,6 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
       `guardRedeploy`, `refreshSnapshots`, an `includeGroups` override, and vendor-specific deep checks for
       Nexus and Artifactory.
 - [ ] **Token and transport hardening** (`T-FMEQ6B`). Scoped token provisioning and transport hardening.
-- [ ] **Apply the published plugin after 0.8.0** (`T-3CR9D7`). Replace the hand-written blocks with
-      `artifactStorePublishing { publishTo(...) }` after 0.8.0 is public.
 - [ ] **Retire the old repository and migrate consumers** (`T-9SVGWQ`). Archive/delete
       `publish-gradle-plugin` after its README points to the new plugin and repository, and migrate
       workspace consumers to the new id and DSL (the migration note is in the root README).
@@ -57,6 +55,9 @@ Open follow-ups for `:artifact-stores-publish` (`net.snobo.artifact-stores.publi
       section (install, DSL, credential precedence, routing, guard, diagnostics, configuration cache,
       Isolated Projects, deferred options), compatibility-matrix columns, workspace migration note, and the
       old repository README pointer (`T-W8KEPY`).
+- [x] Repository self-dogfooding (`T-3CR9D7`): the three publishing subprojects apply the last published
+      plugin and `publishTo("private")`; the settings store `private` is enabled only when
+      `artifactStore.private.url` or `ARTIFACT_STORE_PRIVATE_URL` is set.
 
 ## Deferred from 0.8.0
 
