@@ -615,16 +615,21 @@ The consumer rollout is tracked in `T-9SVGWQ`. The compatibility policy is in
 ## Releasing
 
 Release tags use the form `release/X.Y.Z`. The release workflow requires the tag to be an ancestor of
-`origin/main`, derives the version from the tag, publishes the support library and both plugins to
-Reposilite when `reposiliteUrl` and the publish token are set, and publishes both plugin markers and
-implementation artifacts (`net.snobo.artifact-stores` and `net.snobo.artifact-stores.publish`) to the
-Gradle Plugin Portal when `PORTAL_PUBLISH` is `true`. It verifies the published artifacts resolve and
-attests the jars when the repository is public. It then creates a GitHub Release for the tag with
-generated notes and uploads the published jars built for that version.
+`origin/main`, derives the version from the tag, and publishes the support library and both plugins
+through the settings store `private` declared in `settings.gradle.kts` when the release workflow sets
+`ARTIFACT_STORE_PRIVATE_URL` and its credentials (`ARTIFACT_STORE_PRIVATE_USERNAME` and
+`ARTIFACT_STORE_PRIVATE_PASSWORD`). It publishes both plugin markers and implementation artifacts
+(`net.snobo.artifact-stores` and `net.snobo.artifact-stores.publish`) to the Gradle Plugin Portal when
+`PORTAL_PUBLISH` is `true`. It verifies the published artifacts resolve and attests the jars when the
+repository is public. It then creates a GitHub Release for the tag with generated notes and uploads the
+published jars built for that version.
 
-The 0.8.0 release is produced by the hand-written publishing blocks in each subproject; applying the
-published `net.snobo.artifact-stores.publish` to this repository is tracked in `T-3CR9D7`. CI validates both
-plugin ids with `publishPlugins --validate-only`.
+The three publishing subprojects apply the last published `net.snobo.artifact-stores.publish` and
+declare `publishTo("private")`. The `private` store is enabled only when `artifactStore.private.url` or
+`ARTIFACT_STORE_PRIVATE_URL` is set, so a clean clone builds without private infrastructure. If the
+published publish plugin is broken, a release can fall back for one release to a hand-written
+`publishing { repositories { maven { ... } } }` block in each subproject. CI validates both plugin ids
+with `publishPlugins --validate-only`.
 
 To require signed tags, commit the maintainer's public key under `.github/keys/*.asc` and set the
 repository variable `REQUIRE_SIGNED_TAGS` to `true`. The release job then fails on an unsigned tag
@@ -647,7 +652,8 @@ artifact server is needed.
 
 A clean clone needs only public repositories: the build has no private plugin dependency. Every build that is
 not passed `-Pversion=<release>` is `local-SNAPSHOT`. The release workflow derives the version from the
-`release/X.Y.Z` tag and publishes only when `reposiliteUrl` and the publish token are set.
+`release/X.Y.Z` tag and publishes through the `private` store only when `ARTIFACT_STORE_PRIVATE_URL` and its
+credentials are set.
 
 Dependency versions are locked in `artifact-store-support/gradle.lockfile`,
 `artifact-stores/gradle.lockfile` and `artifact-stores-publish/gradle.lockfile`, and their bytes are

@@ -254,10 +254,12 @@ The TestKit version is a task input, so changing `ARTIFACT_STORE_TEST_GRADLE_VER
 functional tests start an in-process HTTP stub for Reposilite, Nexus, Artifactory and generic stores; no
 server is required.
 
-The repository's own build does **not** apply the plugin under test. It uses a hand-written publishing block
-for its own artifact with the same sibling `reposiliteUrl`, `reposilitePublisher` and `reposiliteToken`
-properties as `:artifact-stores` and `:artifact-store-support`. A clean clone configures no remote
-repository, so `check` needs no private infrastructure.
+The repository's own build does **not** apply the local plugin source under test. It applies the last
+published `net.snobo.artifact-stores.publish` to its three publishing subprojects and publishes through
+the settings store `private` (`publishTo("private")`). The store is enabled only when
+`artifactStore.private.url` or `ARTIFACT_STORE_PRIVATE_URL` is set, so a clean clone configures no
+remote repository and `check` needs no private infrastructure. The release workflow supplies
+`ARTIFACT_STORE_PRIVATE_URL`, `ARTIFACT_STORE_PRIVATE_USERNAME` and `ARTIFACT_STORE_PRIVATE_PASSWORD`.
 
 ### Consumer check
 
@@ -305,5 +307,5 @@ Versions come from release tags: the release workflow passes `-Pversion=X.Y.Z` f
 other build reports `local-SNAPSHOT`. CI runs the publish TestKit suite on Gradle 8.14.9, the wrapper and
 Windows, validates `publishPlugins --validate-only` for both plugin ids, and on a release tag publishes and
 verifies this plugin's marker and implementation artifact in Reposilite (and the Portal when
-`PORTAL_PUBLISH` is `true`). The 0.8.0 release is published by the hand-written blocks; applying the
-published plugin to this repository is tracked in `T-3CR9D7`.
+`PORTAL_PUBLISH` is `true`). The build itself applies the last published publish plugin; the first
+0.8.0 release was produced by the hand-written blocks.
