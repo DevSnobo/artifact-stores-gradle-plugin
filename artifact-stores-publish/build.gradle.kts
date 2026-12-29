@@ -8,7 +8,7 @@ import org.gradle.plugin.devel.tasks.PluginUnderTestMetadata
 plugins {
     kotlin("jvm")
     `java-gradle-plugin`
-    `maven-publish`
+    id("net.snobo.artifact-stores.publish")
     id("org.jlleitschuh.gradle.ktlint")
     id("com.gradleup.shadow")
     // Publishes the plugin to the Gradle Plugin Portal. Only the release workflow runs the upload.
@@ -29,6 +29,17 @@ group = "net.snobo"
 
 // The release workflow passes the version from the release tag. Every other build is a local snapshot.
 version = providers.gradleProperty("version").orElse("local-SNAPSHOT").get()
+
+// The private store is declared in settings.gradle.kts and only enabled when its URL is supplied.
+val privateStoreConfigured =
+    providers.gradleProperty("artifactStore.private.url").isPresent ||
+        providers.environmentVariable("ARTIFACT_STORE_PRIVATE_URL").isPresent
+
+artifactStorePublishing {
+    publishTo("private") {
+        enabled.set(privateStoreConfigured)
+    }
+}
 
 base {
     // The implementation artifact matches the subproject folder name. No old publish-gradle-plugin
@@ -162,30 +173,6 @@ tasks.withType<Jar>().matching { it.name == "sourcesJar" }.configureEach {
 tasks.withType<GenerateModuleMetadata>().configureEach {
     if (name == "generateMetadataFileForPluginMavenPublication") {
         enabled = false
-    }
-}
-
-publishing {
-    // A clean clone has no reposiliteUrl, so it configures no remote repository and `check` needs
-    // no private infrastructure. The release workflow supplies the URL and the write token.
-    val baseUrl = providers.gradleProperty("reposiliteUrl").orNull
-    if (baseUrl != null) {
-        repositories {
-            maven {
-                name = "Reposilite"
-                val route = if (version.toString().endsWith("-SNAPSHOT")) "snapshots" else "releases"
-                url = uri("${baseUrl.trimEnd('/')}/$route")
-                isAllowInsecureProtocol = baseUrl.startsWith("http://")
-                val publisher = providers.gradleProperty("reposilitePublisher").orNull
-                val token = providers.gradleProperty("reposiliteToken").orNull
-                if (!publisher.isNullOrBlank() && !token.isNullOrBlank()) {
-                    credentials {
-                        username = publisher
-                        password = token
-                    }
-                }
-            }
-        }
     }
 }
 

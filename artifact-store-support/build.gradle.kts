@@ -4,7 +4,7 @@ import org.gradle.api.publish.tasks.GenerateModuleMetadata
 plugins {
     kotlin("jvm")
     `java-test-fixtures`
-    `maven-publish`
+    id("net.snobo.artifact-stores.publish")
     id("org.jlleitschuh.gradle.ktlint")
 }
 
@@ -22,6 +22,17 @@ group = "net.snobo"
 
 // The release workflow passes the version from the release tag. Every other build is a local snapshot.
 version = providers.gradleProperty("version").orElse("local-SNAPSHOT").get()
+
+// The private store is declared in settings.gradle.kts and only enabled when its URL is supplied.
+val privateStoreConfigured =
+    providers.gradleProperty("artifactStore.private.url").isPresent ||
+        providers.environmentVariable("ARTIFACT_STORE_PRIVATE_URL").isPresent
+
+artifactStorePublishing {
+    publishTo("private") {
+        enabled.set(privateStoreConfigured)
+    }
+}
 
 kotlin {
     jvmToolchain(21)
@@ -72,28 +83,6 @@ publishing {
                     developerConnection.set(
                         "scm:git:ssh://git@github.com/DevSnobo/artifact-stores-gradle-plugin.git",
                     )
-                }
-            }
-        }
-    }
-
-    // A clean clone has no reposiliteUrl, so it configures no remote repository and `check` needs
-    // no private infrastructure. The release workflow supplies the URL and the write token.
-    val baseUrl = providers.gradleProperty("reposiliteUrl").orNull
-    if (baseUrl != null) {
-        repositories {
-            maven {
-                name = "Reposilite"
-                val route = if (version.toString().endsWith("-SNAPSHOT")) "snapshots" else "releases"
-                url = uri("${baseUrl.trimEnd('/')}/$route")
-                isAllowInsecureProtocol = baseUrl.startsWith("http://")
-                val publisher = providers.gradleProperty("reposilitePublisher").orNull
-                val token = providers.gradleProperty("reposiliteToken").orNull
-                if (!publisher.isNullOrBlank() && !token.isNullOrBlank()) {
-                    credentials {
-                        username = publisher
-                        password = token
-                    }
                 }
             }
         }

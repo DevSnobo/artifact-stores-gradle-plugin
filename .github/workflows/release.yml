@@ -101,19 +101,19 @@ jobs:
 
       - name: Publish the release
         env:
-          ORG_GRADLE_PROJECT_reposiliteUrl: ${{ secrets.REPOSILITE_URL }}
-          ORG_GRADLE_PROJECT_reposilitePublisher: release-publish
-          ORG_GRADLE_PROJECT_reposiliteToken: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
+          ARTIFACT_STORE_PRIVATE_URL: ${{ secrets.REPOSILITE_URL }}
+          ARTIFACT_STORE_PRIVATE_USERNAME: release-publish
+          ARTIFACT_STORE_PRIVATE_PASSWORD: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
         run: ./gradlew publish --no-build-cache -Pversion=${{ steps.release.outputs.version }}
 
       - name: Verify the published artifacts resolve
         env:
-          REPOSILITE_URL: ${{ secrets.REPOSILITE_URL }}
-          REPOSILITE_PUBLISHER: release-publish
-          REPOSILITE_TOKEN: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
+          ARTIFACT_STORE_PRIVATE_URL: ${{ secrets.REPOSILITE_URL }}
+          ARTIFACT_STORE_PRIVATE_USERNAME: release-publish
+          ARTIFACT_STORE_PRIVATE_PASSWORD: ${{ secrets.REPOSILITE_RELEASE_TOKEN }}
         run: |
           version="${{ steps.release.outputs.version }}"
-          release="${REPOSILITE_URL%/}/releases"
+          release="${ARTIFACT_STORE_PRIVATE_URL%/}/releases"
           artifacts=(
             "$release/net/snobo/artifact-store-support/$version/artifact-store-support-$version.pom"
             "$release/net/snobo/artifact-store-support/$version/artifact-store-support-$version.jar"
@@ -125,7 +125,8 @@ jobs:
             "$release/net/snobo/artifact-stores/publish/net.snobo.artifact-stores.publish.gradle.plugin/$version/net.snobo.artifact-stores.publish.gradle.plugin-$version.pom"
           )
           for artifact in "${artifacts[@]}"; do
-            curl -fsS --retry 3 --retry-delay 2 -u "$REPOSILITE_PUBLISHER:$REPOSILITE_TOKEN" "$artifact" > /dev/null
+            curl -fsS --retry 3 --retry-delay 2 \
+              -u "$ARTIFACT_STORE_PRIVATE_USERNAME:$ARTIFACT_STORE_PRIVATE_PASSWORD" "$artifact" > /dev/null
             echo "Verified $artifact"
           done
 
@@ -138,9 +139,6 @@ jobs:
       - name: Publish to the Gradle Plugin Portal
         if: vars.PORTAL_PUBLISH == 'true'
         env:
-          ORG_GRADLE_PROJECT_reposiliteUrl: ${{ secrets.REPOSILITE_URL }}
-          ORG_GRADLE_PROJECT_reposilitePublisher: ci-read
-          ORG_GRADLE_PROJECT_reposiliteToken: ${{ secrets.REPOSILITE_CI_READ_TOKEN }}
           GRADLE_PUBLISH_KEY: ${{ secrets.GRADLE_PUBLISH_KEY }}
           GRADLE_PUBLISH_SECRET: ${{ secrets.GRADLE_PUBLISH_SECRET }}
         run: ./gradlew publishPlugins --no-build-cache -Pversion=${{ steps.release.outputs.version }}
